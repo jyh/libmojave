@@ -148,7 +148,8 @@ trap cleanup EXIT
 # which guards the victim's own build, is proven the same way: an OUTER
 # repository, written by hand (no git call, so no guard of its own), is exported
 # in GIT_DIR and GIT_INDEX_FILE before it and must be byte-identical at the
-# verdict too. (This block is the same text in both provers.)
+# verdict too (GIT_INDEX_FILE is exported only to shadow the caller's index).
+# (This block is the same text in both provers.)
 drop_git_env() {
   for _gv in $(env | sed -n 's/^\(GIT_[A-Za-z0-9_]*\)=.*/\1/p'); do
     case "$_gv" in
@@ -732,7 +733,7 @@ fi
 [ "$(victim_sum)" = "$VICTIM_BEFORE" ] \
   || bad "the prover WROTE to the repository GIT_DIR named (the planted victim changed): a git call inherited the caller's GIT_* variables"
 [ "$(outer_sum)" = "$OUTER_BEFORE" ] \
-  || bad "the prover WROTE to the OUTER repository planted before the first drop: a git call before the victim's export inherited the caller's GIT_* variables"
+  || bad "the prover WROTE to the OUTER repository planted before the first drop: a git call before the victim's export inherited GIT_*"
 
 note ""
 if [ "$fail" -eq 0 ]; then

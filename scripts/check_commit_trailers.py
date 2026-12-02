@@ -186,10 +186,11 @@ def self_id() -> str:
 # a linked worktree), and in a linked worktree GIT_DIR as well; any caller can export either. A `git init`, `add`,
 # `commit` or `config` that inherits them acts on THAT repository or index, whatever directory it was pointed at. So the
 # self-test runs with every GIT_* variable dropped except the identity ones, and proves the drop on a victim: a scratch
-# repository is planted in GIT_DIR and GIT_INDEX_FILE before the drop and must be byte-identical after the body. The victim's
-# own build is proven the same way: an OUTER repository, written by hand (no git call, so no guard of its own), is planted in
-# GIT_DIR first and must be byte-identical too, so that deleting the build's guard (env=clean) writes it and reds the self-test,
-# with no caller of CI's own. The functions under test are not changed: outside the self-test a caller's GIT_DIR is honoured as before. LIMIT: the
+# repository is planted in GIT_DIR and GIT_INDEX_FILE before the drop and must be byte-identical after the body. The
+# victim's own build is proven the same way: an OUTER repository, written by hand (no git call, so no guard of its own), is
+# planted in GIT_DIR first and must be byte-identical too, so that deleting the build's guard (env=clean) writes it and reds
+# the self-test, with no caller of CI's own. GIT_INDEX_FILE is planted beside it only to shadow the caller's index. The
+# functions under test are not changed: outside the self-test a caller's GIT_DIR is honoured as before. LIMIT: the
 # victim proves the drop for git calls that read `os.environ` while the body runs. An environment copied at import, or
 # bound as a default argument, is outside it: a git call handed one acts on the caller's GIT_DIR, the victim stays
 # byte-identical, and the self-test can stay green. (This block is the same text in every script that carries it.)
@@ -263,8 +264,8 @@ def _git_free_self_test(body):
                       flush=True)
             if wrote_outer:
                 print("SELF-TEST FAIL: the self-test WROTE to the OUTER repository planted before the victim's build "
-                      "(not byte-identical after the body): a git call of the victim's build inherited the caller's GIT_* variables",
-                      flush=True)
+                      "(not byte-identical after the body): a git call of the victim's build inherited the caller's "
+                      "GIT_* variables", flush=True)
         return (rc or 1) if changed or wrote_outer else rc
     finally:
         for k in [k for k in os.environ if k.startswith("GIT_")]:
