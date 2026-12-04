@@ -34,6 +34,7 @@
  (name test_term_pty)
  (modules test_term_pty)
  (enabled_if (<> %{os_type} Win32))
+ (foreign_stubs (language c) (names test_term_pty_stubs))
  (libraries libmojave pin unix))
 
 (test

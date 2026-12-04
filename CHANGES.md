@@ -1,5 +1,19 @@
 # Changes
 
+## Unreleased
+
+### Tests
+
+- `test/test_term_pty.ml` opens its pseudo-terminal itself (`posix_openpt`,
+  `grantpt`, `unlockpt` and `ptsname` through `test_term_pty_stubs.c`) and
+  sets its size with `TIOCSWINSZ`, as `stty` does. It ran its child under
+  `script(1)` and `stty`, and opam-repository's Alpine and Fedora images
+  ship without `script(1)`, so the test failed there with
+  `Unix_error(ENOENT, "create_process", "script")`. The test now runs with
+  `PATH` naming a directory that does not exist, so it fails on every
+  platform if it ever looks a program up by name again. What it checks is
+  unchanged.
+
 ## 1.1.2 (2026-12-01)
 
 ### Fixed
