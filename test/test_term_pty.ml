@@ -77,6 +77,10 @@ let run rows cols =
 let () =
   if Array.length Sys.argv > 1 && Sys.argv.(1) = "child" then child ()
   else begin
+    (* The test must run where script(1), stty and sh are missing (minimal
+       Alpine and Fedora images ship without script(1)), so no program is
+       looked up by name: PATH names a directory that does not exist. *)
+    Unix.putenv "PATH" "/nonexistent/test_term_pty";
     let r, w = Unix.pipe () in
     line "term_size on a pipe" "" (try let a, b = Lm_termsize.term_size w in Printf.sprintf "%d x %d" a b with Failure s -> "Failure " ^ s);
     line "term_width on a pipe" "77" (string_of_int (Lm_termsize.term_width (Unix.out_channel_of_descr w) 77));
