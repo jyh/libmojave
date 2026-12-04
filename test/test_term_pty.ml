@@ -1,7 +1,8 @@
-(* Lm_termsize and Lm_ncurses on a terminal. Each case runs a child under
-   script(1), which gives it a pseudo-terminal; the child sets the size with
-   stty and then reads it back:
-     - term_size on the terminal is the size stty set;
+(* Lm_termsize and Lm_ncurses on a terminal. Each case opens a
+   pseudo-terminal itself (posix_openpt, grantpt, unlockpt, ptsname, through
+   test_term_pty_stubs.c), sets its size as stty would (TIOCSWINSZ), and runs
+   a child on it, which reads the size back:
+     - term_size on the terminal is the size that was set;
      - term_width is the columns, but never under !min_screen_width (40);
      - stdout_width, computed when the module starts, is term_width's;
      - with curses, the screen getmaxyx reports is that size too, and on a
@@ -11,9 +12,12 @@
    On a pipe (no terminal) term_size fails and term_width keeps the width it
    was given. A terminal of 0 x 0 (what a pseudo-terminal starts as when
    nothing sets it) reads as 0 columns, which means unknown, so term_width
-   keeps the width it was given (it gave min_screen_width, 40, until 1.1.2). The child's lines come back through
-   the terminal, so only lines starting "R " are read. Not run on Windows
-   (no script(1); Lm_termsize reads the console there). *)
+   keeps the width it was given (it gave min_screen_width, 40, until 1.1.2).
+   The child's lines come back through the terminal, so only lines starting
+   "R " are read. No other program is run: until 1.1.2 the child ran under
+   script(1) and stty, and minimal Alpine and Fedora images ship without
+   script(1). Not run on Windows (no pseudo-terminal; Lm_termsize reads the
+   console there). *)
 open Pin
 
 let child () =
@@ -42,34 +46,44 @@ let rec find s p i =
   if i + String.length p > String.length s then None
   else if String.sub s i (String.length p) = p then Some i else find s p (i + 1)
 
-let linux = lazy (Sys.command "uname -s | grep -q Linux" = 0)
+external pty_open : unit -> Unix.file_descr * string = "lm_test_pty_open"
+external pty_set_size : Unix.file_descr -> int -> int -> unit = "lm_test_pty_set_size"
 
-(* Run the child under script(1) at a size; its "R " lines, CRs removed. *)
+(* Everything the master gives until no slave descriptor is left: end of file
+   on macOS and the BSDs, EIO on Linux. *)
+let read_all fd =
+  let b = Buffer.create 1024 and chunk = Bytes.create 1024 in
+  let rec loop () =
+    match Unix.read fd chunk 0 (Bytes.length chunk) with
+    | 0 -> ()
+    | n -> Buffer.add_subbytes b chunk 0 n; loop ()
+    | exception Unix.Unix_error (Unix.EIO, _, _) -> ()
+    | exception Unix.Unix_error (Unix.EINTR, _, _) -> loop () in
+  loop ();
+  Buffer.contents b
+
+(* Run the child on a new pseudo-terminal of that size; its "R " lines, CRs
+   removed. *)
 let run rows cols =
-  let inner = Printf.sprintf "stty rows %d cols %d; exec %s child" rows cols (Filename.quote Sys.executable_name) in
-  let args =
-    if Lazy.force linux then [| "script"; "-q"; "-e"; "-c"; inner; "/dev/null" |]
-    else [| "script"; "-q"; "/dev/null"; "sh"; "-c"; inner |] in
+  let master, name = pty_open () in
+  Unix.set_close_on_exec master;
+  let slave = Unix.openfile name [ Unix.O_RDWR; Unix.O_NOCTTY; Unix.O_CLOEXEC ] 0 in
+  pty_set_size slave rows cols;
   let env = Array.append [| "TERM=xterm" |]
       (Array.of_list (List.filter (fun e -> not (List.exists (fun v -> String.starts_with ~prefix:v e) [ "TERM="; "LINES="; "COLUMNS=" ]))
                       (Array.to_list (Unix.environment ())))) in
-  let null = Unix.openfile "/dev/null" [ Unix.O_RDONLY ] 0 in
-  let r, w = Unix.pipe ~cloexec:true () in
-  let pid = Unix.create_process_env "script" args env null w Unix.stderr in
-  Unix.close w; Unix.close null;
-  let ic = Unix.in_channel_of_descr r in
-  let rec read acc =
-    match input_line ic with
-    | l ->
+  let pid = Unix.create_process_env Sys.executable_name [| Sys.executable_name; "child" |] env slave slave slave in
+  Unix.close slave;
+  let out = read_all master in
+  Unix.close master;
+  let lines =
+    List.filter_map (fun l ->
         let l = String.concat "" (String.split_on_char '\r' l) in
         (* curses may leave escape sequences before the line *)
-        let l = match find l "R " 0 with
-          | Some i -> String.sub l (i + 2) (String.length l - i - 2)
-          | None -> "" in
-        read (if l = "" then acc else l :: acc)
-    | exception End_of_file -> List.rev acc in
-  let lines = read [] in
-  close_in ic;
+        match find l "R " 0 with
+        | Some i -> let l = String.sub l (i + 2) (String.length l - i - 2) in if l = "" then None else Some l
+        | None -> None)
+      (String.split_on_char '\n' out) in
   let _, st = Unix.waitpid [] pid in
   let rc = match st with Unix.WEXITED n -> string_of_int n | _ -> "killed" in
   String.concat "; " lines ^ " (rc " ^ rc ^ ")"
@@ -77,6 +91,10 @@ let run rows cols =
 let () =
   if Array.length Sys.argv > 1 && Sys.argv.(1) = "child" then child ()
   else begin
+    (* The test must run where script(1), stty and sh are missing (minimal
+       Alpine and Fedora images ship without script(1)), so no program is
+       looked up by name: PATH names a directory that does not exist. *)
+    Unix.putenv "PATH" "/nonexistent/test_term_pty";
     let r, w = Unix.pipe () in
     line "term_size on a pipe" "" (try let a, b = Lm_termsize.term_size w in Printf.sprintf "%d x %d" a b with Failure s -> "Failure " ^ s);
     line "term_width on a pipe" "77" (string_of_int (Lm_termsize.term_width (Unix.out_channel_of_descr w) 77));
