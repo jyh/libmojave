@@ -6,13 +6,18 @@
 
 - `test/test_term_pty.ml` opens its pseudo-terminal itself (`posix_openpt`,
   `grantpt`, `unlockpt` and `ptsname` through `test_term_pty_stubs.c`) and
-  sets its size with `TIOCSWINSZ`, as `stty` does. It ran its child under
-  `script(1)` and `stty`, and opam-repository's Alpine and Fedora images
-  ship without `script(1)`, so the test failed there with
-  `Unix_error(ENOENT, "create_process", "script")`. The test now runs with
-  `PATH` naming a directory that does not exist, so it fails on every
-  platform if it ever looks a program up by name again. What it checks is
-  unchanged.
+  sets its size with `TIOCSWINSZ`, as `stty` does. It ran five programs by
+  name: `sh`, `uname` and `grep` (to choose `script`'s flags), `script(1)`
+  and `stty`. opam-repository's CI ran 1.1.2's tests on Alpine 3.24 and
+  Fedora 43, 44 and 45 images, where `script` is not found, and the test
+  failed there with `Unix_error(ENOENT, "create_process", "script")`. The
+  test now runs with `PATH` naming a directory that does not exist, so it
+  fails on every platform if it ever looks a program up by name again. What
+  it checks is unchanged.
+- `test/test_term_pty.ml` ends with a message after 60 seconds when the child
+  never finishes, where it waited for ever. The child no longer has the
+  terminal as its controlling terminal, as it did under `script(1)`; nothing
+  the test checks needs one.
 
 ## 1.1.2 (2026-12-01)
 
