@@ -14,10 +14,18 @@
    nothing sets it) reads as 0 columns, which means unknown, so term_width
    keeps the width it was given (it gave min_screen_width, 40, until 1.1.2).
    The child's lines come back through the terminal, so only lines starting
-   "R " are read. No other program is run: until 1.1.2 the child ran under
-   script(1) and stty, and minimal Alpine and Fedora images ship without
-   script(1). Not run on Windows (no pseudo-terminal; Lm_termsize reads the
-   console there). *)
+   "R " are read. No other program is run. Until 1.1.2 the test ran five by
+   name: sh, uname and grep (to choose script's flags), script(1) (which gave
+   the child a terminal) and stty (which set its size); opam-repository's CI
+   ran 1.1.2's tests on Alpine 3.24 and Fedora 43, 44 and 45 images, where
+   script is not found, and the test failed there.
+   The terminal is not the child's controlling terminal (script(1) made it
+   one). Nothing checked here needs one: the size is read from the
+   descriptor (TIOCGWINSZ) and curses works on the descriptors it is given.
+   A child that never closes the terminal would leave the test waiting for
+   ever, so an alarm ends it after [timeout] seconds, with a message.
+   Not run on Windows (no pseudo-terminal; Lm_termsize reads the console
+   there). *)
 open Pin
 
 let child () =
@@ -62,6 +70,16 @@ let read_all fd =
   loop ();
   Buffer.contents b
 
+let timeout = 60
+
+(* The child of the run in progress, so that the alarm can end it. *)
+let child_pid = ref 0
+
+let on_alarm _ =
+  prerr_endline (Printf.sprintf "test_term_pty: the child did not finish in %d seconds" timeout);
+  if !child_pid > 0 then (try Unix.kill !child_pid Sys.sigkill with Unix.Unix_error _ -> ());
+  exit 2
+
 (* Run the child on a new pseudo-terminal of that size; its "R " lines, CRs
    removed. *)
 let run rows cols =
@@ -73,6 +91,8 @@ let run rows cols =
       (Array.of_list (List.filter (fun e -> not (List.exists (fun v -> String.starts_with ~prefix:v e) [ "TERM="; "LINES="; "COLUMNS=" ]))
                       (Array.to_list (Unix.environment ())))) in
   let pid = Unix.create_process_env Sys.executable_name [| Sys.executable_name; "child" |] env slave slave slave in
+  child_pid := pid;
+  ignore (Unix.alarm timeout);
   Unix.close slave;
   let out = read_all master in
   Unix.close master;
@@ -85,16 +105,19 @@ let run rows cols =
         | None -> None)
       (String.split_on_char '\n' out) in
   let _, st = Unix.waitpid [] pid in
+  ignore (Unix.alarm 0);
+  child_pid := 0;
   let rc = match st with Unix.WEXITED n -> string_of_int n | _ -> "killed" in
   String.concat "; " lines ^ " (rc " ^ rc ^ ")"
 
 let () =
   if Array.length Sys.argv > 1 && Sys.argv.(1) = "child" then child ()
   else begin
-    (* The test must run where script(1), stty and sh are missing (minimal
-       Alpine and Fedora images ship without script(1)), so no program is
-       looked up by name: PATH names a directory that does not exist. *)
+    (* The test must run where script(1), stty and sh are missing (as in
+       opam-repository's Alpine and Fedora images), so no program is looked
+       up by name: PATH names a directory that does not exist. *)
     Unix.putenv "PATH" "/nonexistent/test_term_pty";
+    Sys.set_signal Sys.sigalrm (Sys.Signal_handle on_alarm);
     let r, w = Unix.pipe () in
     line "term_size on a pipe" "" (try let a, b = Lm_termsize.term_size w in Printf.sprintf "%d x %d" a b with Failure s -> "Failure " ^ s);
     line "term_width on a pipe" "77" (string_of_int (Lm_termsize.term_width (Unix.out_channel_of_descr w) 77));
