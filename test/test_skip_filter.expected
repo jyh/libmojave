@@ -1,0 +1,9 @@
+the SKIP line, naming this test  = SKIPPED (stdout = the expected file, stderr = the input)
+a SKIP line naming another test  = PASSED THROUGH
+the SKIP line, then another line  = PASSED THROUGH
+the SKIP line with no final newline  = PASSED THROUGH
+a line, then the SKIP line  = PASSED THROUGH
+SKIP with no test name  = PASSED THROUGH
+the expected output itself  = PASSED THROUGH
+no output  = PASSED THROUGH
+no arguments: exit code  = 2
