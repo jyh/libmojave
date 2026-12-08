@@ -4,9 +4,10 @@
    - Any output other than the SKIP line below is copied to stdout
      unchanged, and dune compares it with EXPECTED as for any test.
    - When the whole output is exactly one line beginning
-     "SKIP: NAME: ", the test could not run here. The filter prints that
-     line on stderr and copies EXPECTED to stdout, so the comparison
-     passes and the skip is shown in the build log.
+     "SKIP: NAME: " (the colon included, so "SKIP: test_inet_leak: ..."
+     does not skip test_inet), the test could not run here. The filter
+     prints that line on stderr and copies EXPECTED to stdout, so the
+     comparison passes and the skip is shown in the build log.
 
    The SKIP line has to name this test. A test that prints anything before
    or after it is not skipped, and its output is compared as usual. *)
@@ -21,6 +22,11 @@ let read_all ic =
   Buffer.contents b
 
 let () =
+  (* Byte for byte, on Windows too, where the standard channels are in text
+     mode and would turn CR LF into LF on the way in and LF into CR LF on the
+     way out. *)
+  set_binary_mode_in stdin true;
+  set_binary_mode_out stdout true;
   match Sys.argv with
   | [| _; name; expected |] ->
       let out = read_all stdin in

@@ -24,10 +24,18 @@
   to 127.0.0.1 fails there with `EPERM`. opam-repository's CI ran 1.1.2's
   tests in that sandbox on macOS, and the three tests failed there with
   `EPERM`. Each test first binds a plain socket with the `Unix` library
-  (`test/loopback.ml`) before it runs any libmojave code, so a refusal
+  (`test/loopback.ml`) before it calls libmojave, so a refusal
   from the library itself still fails the test. `skip_filter`
-  passes a test only when its whole output is that one `SKIP:` line, and
-  `test_skip_filter` pins which outputs it accepts.
+  skips a test only when its whole output is that one `SKIP:` line, and
+  `test_skip_filter` pins which outputs it accepts. The three tests start
+  again at every `@runtest`, so a skip in one build is not kept as a pass
+  by the next build in the same `_build`.
+- Not fixed yet: `test_term_pty` fails under opam's full macOS sandbox too.
+  Besides the network, that sandbox denies writes outside a few directories,
+  and every device but `/dev/null` and `/dev/dtracehelper`, so opening a
+  pseudo-terminal fails with `EPERM` (`posix_openpt` here; `script(1)`'s
+  `openpty` in 1.1.2). Run under opam's own `sandbox.sh`, 1.1.2 fails four
+  tests: the three above and this one.
 
 ## 1.1.2 (2026-12-01)
 

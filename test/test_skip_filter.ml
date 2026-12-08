@@ -52,6 +52,10 @@ let () =
       case "the SKIP line with no final newline" "SKIP: test_inet: reason";
       case "a line, then the SKIP line" "x\nSKIP: test_inet: reason\n";
       case "SKIP with no test name" "SKIP: reason\n";
+      case "a SKIP line naming a test whose name begins with this one"
+        "SKIP: test_inet_leak: reason\n";
+      case "the SKIP line with an empty reason" "SKIP: test_inet: \n";
+      case "more than 4096 bytes" (String.make 5000 'x' ^ "\n");
       case "the expected output itself" expected;
       case "no output" "";
       let rc, _, _ = run exe [] "" in

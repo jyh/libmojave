@@ -5,7 +5,7 @@
    and these tests cannot run.
 
    [require name] binds a plain socket to 127.0.0.1, port 0, with the Unix
-   library alone, before the test runs any libmojave code. If the
+   library alone, before the test calls libmojave. If the
    environment refuses with EPERM or EACCES, it prints one line,
    "SKIP: <name>: ...", as the test's whole output and exits 0; the test's
    rule passes that line through skip_filter, which shows it and counts the

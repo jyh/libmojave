@@ -210,6 +210,9 @@
 ; which prints one SKIP line when the environment refuses one (opam's macOS
 ; sandbox allows only unix sockets); skip_filter shows that line and passes
 ; the test. Any other output is compared with the expected file as usual.
+; (deps (universe)) makes every @runtest start them again: whether they can
+; run depends on the environment, not on their inputs, so a skip must not be
+; remembered as a pass by the next build in the same _build.
 (library
  (name loopback)
  (modules loopback)
@@ -223,6 +226,7 @@
  (name test_inet)
  (modules test_inet)
  (libraries libmojave pin loopback unix)
+ (deps (universe))
  (action
   (pipe-stdout
    (run %{test})
@@ -232,6 +236,7 @@
  (name test_ssl_plain)
  (modules test_ssl_plain)
  (libraries libmojave pin loopback unix)
+ (deps (universe))
  (action
   (pipe-stdout
    (run %{test})
@@ -242,6 +247,7 @@
  (modules test_inet_leak)
  (enabled_if (<> %{os_type} Win32))
  (libraries libmojave pin loopback unix)
+ (deps (universe))
  (action
   (pipe-stdout
    (run %{test})
