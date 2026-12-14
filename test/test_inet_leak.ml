@@ -2,10 +2,12 @@
    are counted in /dev/fd around 20 failed connects to a closed loopback
    port, 10 by address and 10 by name ("localhost", the gethostbyname
    search). Not on Windows (no /dev/fd; the code path is the same there,
-   unmeasured). *)
+   unmeasured). Where the environment refuses a TCP socket on loopback, the
+   test prints one SKIP line and passes (loopback.ml). *)
 open Pin
 
 let () =
+  Loopback.require "test_inet_leak";
   let srv = Lm_inet.serve None in
   let _, port = Lm_inet.get_server_host srv in
   Lm_inet.close_server srv;

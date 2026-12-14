@@ -2,11 +2,14 @@
    path metaprl's browser server runs. Over loopback in one process: a
    listening socket on 127.0.0.1 port 0, a client that connects, the
    accepted connection; text one way with fprintf/output_* and flush, read
-   back with input_line/input_char/really_input; then shutdown and close. *)
+   back with input_line/input_char/really_input; then shutdown and close.
+   Where the environment refuses a TCP socket on loopback, the test prints
+   one SKIP line and passes (loopback.ml). *)
 open Pin
 module S = Lm_ssl
 
 let () =
+  Loopback.require "test_ssl_plain";
   line "enabled" "" (string_of_bool S.enabled);
   let srv = S.socket "" in
   S.bind srv Unix.inet_addr_loopback 0;

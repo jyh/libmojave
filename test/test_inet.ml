@@ -2,7 +2,9 @@
    and send bytes both ways; serve on a given port; connect by host name
    ("localhost", the gethostbyname search). Host names vary by machine, so
    only ports, data and errors are printed. The socket a failed connect
-   leaves open is counted in test_inet_leak (Unix only). *)
+   leaves open is counted in test_inet_leak (Unix only). Where the
+   environment refuses a TCP socket on loopback, the test prints one SKIP
+   line and passes (loopback.ml). *)
 open Pin
 
 let send fd s = ignore (Unix.write_substring fd s 0 (String.length s))
@@ -12,6 +14,7 @@ let recv fd n =
   go 0
 
 let () =
+  Loopback.require "test_inet";
   let srv = Lm_inet.serve None in
   let _, port = Lm_inet.get_server_host srv in
   line "serve None: port > 0" "" (string_of_bool (port > 0));
