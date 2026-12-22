@@ -67,7 +67,8 @@ def table():
     models = sum(1 for r in rows if r[1] == "model")
     lines = ["| test | kind | modules |", "|---|---|---|"]
     for name, kind, mods in rows:
-        lines.append(f"| `{name}` | {kind} | {', '.join('`' + m + '`' for m in mods)} |")
+        cell = ", ".join("`" + m + "`" for m in mods) or "(no library module)"
+        lines.append(f"| `{name}` | {kind} | {cell} |")
     lines += ["", f"{len(rows)} test files: {models} model checks, {len(rows) - models} pins."]
     return lines
 
