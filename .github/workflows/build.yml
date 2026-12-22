@@ -3,8 +3,9 @@ name: Build
 # Builds libmojave with OMake and with dune, and checks that the bytecode and
 # native archives of each build contain exactly the modules the Files lists
 # name -- so the two builds also agree with each other.
-# It runs the pinning tests in test/. It builds the Unix code paths only: the
-# Win32 branches are not compiled anywhere in CI.
+# It runs the pinning tests in test/, and checks that the README's table of them
+# is current. It builds the Unix code paths only: windows.yml compiles the
+# Win32 branches.
 on:
   push:
   pull_request:
@@ -14,6 +15,13 @@ permissions:
   contents: read
 
 jobs:
+  readme-table:
+    name: the README's test table is current
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/test_table.py --check
+
   omake:
     name: build with OMake and dune (OCaml ${{ matrix.ocaml }})
     runs-on: ubuntu-latest
