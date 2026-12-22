@@ -1194,10 +1194,10 @@
 
 ## 1.0.0 (2026-10-28)
 
-The first release. It is the 2017 library, refreshed for current OCaml.
+The first release. It is the 2017 library, refreshed for OCaml 4.14 and 5.4.
 
-libmojave builds again, on a current OCaml. Nothing in the public API was
-removed, except `Lm_dll` (see below).
+libmojave builds again, on both. Nothing in the public API was removed,
+except `Lm_dll` (see below).
 
 ### Building
 
