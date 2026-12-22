@@ -30,6 +30,11 @@
   `test_skip_filter` pins which outputs it accepts. The three tests start
   again at every `@runtest`, so a skip in one build is not kept as a pass
   by the next build in the same `_build`.
+- The README's table of tests is current again: it listed 91 of the 138 test
+  files. `scripts/test_table.py --check` compares the table with `test/`, and
+  CI runs it on every push and pull request. The script now calls a test a
+  model check when it runs on the tests' generated cases, or names `Stdlib` as
+  its oracle; it had listed 19 such tests as pins.
 - Not fixed yet: `test_term_pty` fails under opam's full macOS sandbox too.
   Besides the network, that sandbox denies writes outside a few directories,
   and every device but `/dev/null` and `/dev/dtracehelper`, so opening a
