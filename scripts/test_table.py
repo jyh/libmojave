@@ -9,6 +9,8 @@ against an oracle (ORACLE: a model, native ints, the C locale, Stdlib, ...).
 Every other test is a "pin". Limits: a test that generates its cases some
 other way, and does not name its oracle in the header in these words, is
 listed as a pin; a file that holds both kinds is listed as a model check.
+Comments are removed without regard to strings, so a string literal that
+holds "(*" hides the modules named after it.
 
 Run from the repository root:
   python3 scripts/test_table.py           print the table
