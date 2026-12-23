@@ -71,12 +71,20 @@ val set_line      : t -> string -> int -> unit
 
 (*
  * Set text vs binary mode. Output that is still in the buffer is written
- * in the new mode; flush first if it should not be.
+ * in the new mode, except what a flush or a select has already tried to
+ * write: that is finished in the old mode. Flush first if all of it should
+ * be written in the old mode. Input that is already in the buffer stays as
+ * it was read.
  * No effect unless on Win32.
  *)
 val set_binary_mode : t -> bool -> unit
 
-(* The write function is arbitrary and can be replaced *)
+(*
+ * The write function is arbitrary and can be replaced. It returns how much
+ * it took; a flush calls it again for the rest, and write returns the same
+ * number. If it can take nothing it has to raise: a flush calls a writer
+ * that returns 0 again and again.
+ *)
 val set_io_functions : t ->
    (bytes -> int -> int -> int) ->  (* Reader *)
    (bytes -> int -> int -> int) ->  (* Writer *)
