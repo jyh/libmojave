@@ -208,9 +208,10 @@ Known gaps:
   OCaml 5.
 - `Lm_parser` accepts only when the start production consumes the end-of-input
   token itself (for example `prog -> e $eof`).
-- `test_term_pty` fails under opam's macOS sandbox, which does not let a
-  process open a pseudo-terminal. In release 1.1.2 three tests that open a
-  socket on 127.0.0.1 fail there too.
+- Four tests are skipped under opam's macOS sandbox, each with a `SKIP:` line
+  in the build log: `test_inet`, `test_inet_leak` and `test_ssl_plain` need a
+  socket on 127.0.0.1 and `test_term_pty` needs a pseudo-terminal, and the
+  sandbox refuses both. In release 1.1.2 all four fail there.
 
 ## Layout
 

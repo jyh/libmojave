@@ -35,7 +35,13 @@
  (modules test_term_pty)
  (enabled_if (<> %{os_type} Win32))
  (foreign_stubs (language c) (names test_term_pty_stubs))
- (libraries libmojave pin unix))
+ (libraries libmojave pin unix)
+ ; skipped where the environment refuses a pseudo-terminal: see skip_filter
+ (deps (universe))
+ (action
+  (pipe-stdout
+   (run %{test})
+   (run %{exe:skip_filter.exe} test_term_pty %{dep:test_term_pty.expected}))))
 
 (test
  (name test_thread_event_null)
@@ -208,8 +214,10 @@
 
 ; The tests that need a TCP socket on loopback start with Loopback.require,
 ; which prints one SKIP line when the environment refuses one (opam's macOS
-; sandbox allows only unix sockets); skip_filter shows that line and passes
-; the test. Any other output is compared with the expected file as usual.
+; sandbox allows only unix sockets). test_term_pty prints such a line itself
+; when the environment refuses a pseudo-terminal. skip_filter shows the line on
+; stderr and hands the expected file to the comparison. Any other output is
+; compared with the expected file as usual.
 ; (deps (universe)) makes every @runtest start them again: whether they can
 ; run depends on the environment, not on their inputs, so a skip must not be
 ; remembered as a pass by the next build in the same _build.

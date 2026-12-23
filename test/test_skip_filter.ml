@@ -1,5 +1,6 @@
-(* skip_filter (the filter of the loopback tests) on chosen outputs: only an
-   output that is exactly one line "SKIP: <this test>: ..." is turned into
+(* skip_filter (the filter of the loopback tests and of test_term_pty) on
+   chosen outputs: only an output that is exactly one line
+   "SKIP: <this test>: ..." is turned into
    the expected file (and shown on stderr); every other output passes
    through unchanged, so it is compared as usual. Run with the filter's path
    and an expected file as arguments. Not on Windows (it spawns the filter

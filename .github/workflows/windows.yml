@@ -4,7 +4,8 @@ name: Windows
 # thread profiles. This is the only place the Win32 branches of cutil/ and
 # the OCaml sources are compiled. It runs the pinning tests: most share their
 # expected output with Unix, and those whose output differs on Windows by design
-# (separators, drives, text mode) compare against *.win32.expected.
+# (separators, drives, text mode) compare against *.win32.expected. A skipped
+# test fails the job (scripts/no_skip.sh).
 on:
   push:
   pull_request:
@@ -35,7 +36,8 @@ jobs:
       - name: build (system threads)
         run: opam exec -- dune build --profile threads
       - name: pinning tests (some use test/*.win32.expected)
-        run: opam exec -- dune runtest
+        shell: bash
+        run: bash scripts/no_skip.sh opam exec -- dune runtest
       - name: the dune archives hold exactly the listed modules
         shell: bash
         run: |

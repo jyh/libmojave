@@ -24,6 +24,12 @@
    descriptor (TIOCGWINSZ) and curses works on the descriptors it is given.
    A child that never closes the terminal would leave the test waiting for
    ever, so an alarm ends it after [timeout] seconds, with a message.
+   Some build sandboxes refuse a pseudo-terminal: opam's on macOS denies
+   writes to every device but /dev/null and /dev/dtracehelper, so
+   posix_openpt fails there with EPERM. The test asks for one before it calls
+   libmojave, and where the environment refuses with EPERM or EACCES it
+   prints one SKIP line as its whole output and exits 0; skip_filter then
+   shows that line. The three lines on a pipe are not checked there either.
    Not run on Windows (no pseudo-terminal; Lm_termsize reads the console
    there). *)
 open Pin
@@ -54,6 +60,7 @@ let rec find s p i =
   if i + String.length p > String.length s then None
   else if String.sub s i (String.length p) = p then Some i else find s p (i + 1)
 
+external pty_refused : unit -> string = "lm_test_pty_refused"
 external pty_open : unit -> Unix.file_descr * string = "lm_test_pty_open"
 external pty_set_size : Unix.file_descr -> int -> int -> unit = "lm_test_pty_set_size"
 
@@ -113,6 +120,11 @@ let run rows cols =
 let () =
   if Array.length Sys.argv > 1 && Sys.argv.(1) = "child" then child ()
   else begin
+    (match pty_refused () with
+     | "" -> ()
+     | why ->
+         Printf.printf "SKIP: test_term_pty: this environment refuses a pseudo-terminal (%s)\n%!" why;
+         exit 0);
     (* The test must run where script(1), stty and sh are missing (as in
        opam-repository's Alpine and Fedora images), so no program is looked
        up by name: PATH names a directory that does not exist. *)

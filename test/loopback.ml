@@ -8,9 +8,11 @@
    library alone, before the test calls libmojave. If the
    environment refuses with EPERM or EACCES, it prints one line,
    "SKIP: <name>: ...", as the test's whole output and exits 0; the test's
-   rule passes that line through skip_filter, which shows it and counts the
-   test as passed. Otherwise it returns and the test runs as written, so a
-   refusal from the library itself still fails the test. *)
+   rule passes that line through skip_filter, which shows it on stderr and
+   hands the expected file to the comparison. That line on stderr is the only
+   sign that the test did not run. Otherwise [require] returns and the test
+   runs as written, so a refusal from the library itself still fails the
+   test. *)
 let require name =
   let refused e =
     Printf.printf "SKIP: %s: this environment refuses a TCP socket on 127.0.0.1 (%s)\n%!"

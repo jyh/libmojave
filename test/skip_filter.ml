@@ -1,5 +1,6 @@
 (* skip_filter NAME EXPECTED: the output filter of the tests that call
-   Loopback.require. It reads the test's output on stdin.
+   Loopback.require, and of test_term_pty. It reads the test's output on
+   stdin.
 
    - Any output other than the SKIP line below is copied to stdout
      unchanged, and dune compares it with EXPECTED as for any test.

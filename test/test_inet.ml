@@ -4,7 +4,7 @@
    only ports, data and errors are printed. The socket a failed connect
    leaves open is counted in test_inet_leak (Unix only). Where the
    environment refuses a TCP socket on loopback, the test prints one SKIP
-   line and passes (loopback.ml). *)
+   line and checks nothing (loopback.ml). *)
 open Pin
 
 let send fd s = ignore (Unix.write_substring fd s 0 (String.length s))

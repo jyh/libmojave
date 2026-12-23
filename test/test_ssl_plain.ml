@@ -4,7 +4,7 @@
    accepted connection; text one way with fprintf/output_* and flush, read
    back with input_line/input_char/really_input; then shutdown and close.
    Where the environment refuses a TCP socket on loopback, the test prints
-   one SKIP line and passes (loopback.ml). *)
+   one SKIP line and checks nothing (loopback.ml). *)
 open Pin
 module S = Lm_ssl
 
