@@ -144,7 +144,8 @@ let () =
     for _ = 1 to 12 do
       let s = String.init (if pick 4 = 0 then 4090 + pick 7 else pick 3000) (fun i -> if i mod 61 = 7 then '\n' else Char.chr (97 + pick 26)) in
       Buffer.add_string all s;
-      insist 200 (fun () -> C.output_string c s);
+      if pick 2 = 0 then insist 200 (fun () -> C.output_string c s)
+      else insist 200 (fun () -> C.output_buffer c ("<<" ^ s ^ ">") 2 (String.length s));
       Buffer.add_char all '.';
       insist 200 (fun () -> C.output_char c '.')
     done;
@@ -156,13 +157,23 @@ let () =
 
 (* A longer output can be taken in part; what is taken is not lost. *)
 let () =
-  let c, wire = channel true (script [ `No ]) in
-  let s = String.init 5000 (fun i -> Char.chr (33 + i mod 90)) in
-  let first = match C.output_string c s with () -> "()" | exception Unix.Unix_error (Unix.EAGAIN, _, _) -> "refused" in
-  C.flush c;
-  let n = Buffer.length wire in
-  line "output_string of 5000 bytes, refused once, then flush" ""
-    (Printf.sprintf "%s; %d bytes arrive, the first ones: %b" first n (Buffer.contents wire = String.sub s 0 n))
+  List.iter (fun (what, before) ->
+    let c, wire = channel true (script [ `No ]) in
+    C.output_string c before;
+    let s = String.init 5000 (fun i -> Char.chr (33 + i mod 90)) in
+    let first = match C.output_string c s with () -> "()" | exception Unix.Unix_error (Unix.EAGAIN, _, _) -> "refused" in
+    C.flush c;
+    let n = Buffer.length wire in
+    line ("output_string of 5000 bytes" ^ what ^ ", refused once, then flush") ""
+      (Printf.sprintf "%s; %d bytes arrive, the first ones: %b" first n (Buffer.contents wire = String.sub (before ^ s) 0 n)))
+    [ "", ""; " after 3 others", "abc" ]
+
+(* A range outside the string is refused before the buffer is flushed for it. *)
+let () =
+  let c, wire = channel true (script []) in
+  C.output_string c "waiting";
+  let r = guard (fun () -> C.output_buffer c "xyz" 0 4093; "()") in
+  line "output_buffer of 4093 bytes of a string of 3" "" (Printf.sprintf "%s; %d bytes were written" r (Buffer.length wire))
 
 (* A create_string channel grows where another one flushes. *)
 let () =
@@ -173,16 +184,19 @@ let () =
     (Printf.sprintf "all of it: %b" (C.to_string c = String.concat "" parts))
 
 (* close when the flush raises: the descriptor is closed in each case; a
-   Unix_error is ignored and any other exception is raised. *)
+   Unix_error is ignored and any other exception is raised, also when the
+   descriptor can not be closed. *)
 let () =
-  List.iter (fun (what, exn) ->
+  List.iter (fun (what, exn, gone) ->
     let name = Filename.temp_file "late" ".out" in
     let fd = Unix.openfile name [ Unix.O_WRONLY ] 0o600 in
     let c = C.create name C.FileChannel C.OutChannel true (Some fd) in
     C.set_io_functions c (fun _ _ _ -> 0) (fun _ _ _ -> raise exn);
     C.output_string c "abc";
+    if gone then Unix.close fd;
     let r = guard (fun () -> C.close c; "()") in
     let closed = match Unix.fstat fd with _ -> Unix.close fd; false | exception Unix.Unix_error _ -> true in
     line ("close, the writer raises " ^ what) "" (Printf.sprintf "%s; the descriptor is closed: %b" r closed);
     Sys.remove name)
-    [ "a Unix_error", refused; "Failure", Failure "no room" ]
+    [ "a Unix_error", refused, false; "Failure", Failure "no room", false;
+      "Failure and the descriptor is closed already", Failure "no room", true ]

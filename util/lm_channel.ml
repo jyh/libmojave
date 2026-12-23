@@ -791,7 +791,7 @@ let close info =
        | exception Unix.Unix_error _ ->
             close_descr ()
        | exception exn ->
-            close_descr ();
+            (try close_descr () with Unix.Unix_error _ -> ());
             raise exn
 
 (*
