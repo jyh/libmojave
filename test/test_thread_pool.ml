@@ -3,7 +3,9 @@
    enabled; one job and wait; five jobs collected by repeated wait (every
    id once, every job run); waitpid on a job just created returns after
    the job has run; blocking_section and resume_inner_section return f's
-   value and pass its exception on. *)
+   value and pass its exception on; and a job that flushes an Lm_channel,
+   as select's output thread does for a Windows pipe, also writes what the
+   main thread outputs while the job's write waits. *)
 open Pin
 module T = Lm_thread_pool
 
@@ -25,4 +27,20 @@ let () =
   line "blocking_section (fun x -> x + 1) 41" "" (guard (fun () -> string_of_int (T.blocking_section (fun x -> x + 1) 41)));
   line "blocking_section raising Exit" "" (guard (fun () -> T.blocking_section (fun () -> raise Exit) ()));
   line "blocking_section then resume_inner_section inside it" "" (guard (fun () ->
-      string_of_int (T.blocking_section (fun () -> T.resume_inner_section (fun y -> y * 2) 21) ())))
+      string_of_int (T.blocking_section (fun () -> T.resume_inner_section (fun y -> y * 2) 21) ())));
+  let wire = Buffer.create 10 and started = ref false and go = ref false in
+  (* at most 5 s, so that a break shows as a diff *)
+  let until flag = let n = ref 0 in while not !flag && !n < 500 do incr n; Thread.delay 0.01 done in
+  let write buf off len =
+    started := true;
+    T.blocking_section until go;
+    Buffer.add_subbytes wire buf off len; len in
+  let c = Lm_channel.of_fun (fun _ _ _ -> 0) write in
+  Lm_channel.output_string c "abcdef";
+  let id = T.create false (fun () -> Lm_channel.flush c) in
+  T.blocking_section until started;
+  Lm_channel.output_string c "GH";
+  go := true;
+  T.waitpid id;
+  Lm_channel.flush c;
+  line "a job flushes \"abcdef\", the main thread outputs \"GH\" meanwhile, waitpid, flush: written" "" (Printf.sprintf "%b %s" !started (str (Buffer.contents wire)))

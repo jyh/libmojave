@@ -1,0 +1,16 @@
+binary: nothing refused  = (), (), (); all of it arrived: true; loc line 3
+binary: refused at once, then more output  = refused, (), (); all of it arrived: false; loc line 3
+binary: refused after 3 bytes, then more output  = refused, (), (); all of it arrived: false; loc line 3
+binary: refused after 3 and after 2 more  = refused, refused, (); all of it arrived: false; loc line 3
+binary: one byte at a time  = (), (), (); all of it arrived: true; loc line 3
+text: nothing refused  = (), (), (); all of it arrived: true; loc line 3
+text: refused at once, then more output  = refused, (), (); all of it arrived: false; loc line 3
+text: refused after 3 bytes, then more output  = refused, (), (); all of it arrived: false; loc line 3
+text: refused after 3 and after 2 more  = refused, refused, (); all of it arrived: false; loc line 3
+text: one byte at a time  = (), (), (); all of it arrived: true; loc line 3
+tell, 6 bytes buffered  = 6
+tell, 3 of them written, 3 refused  = 9
+tell, 2 more buffered  = 11
+tell, all written  = 6
+binary: 200 random sequences, each equal to the model  = false (more than 100 refusals: true, more than 100 outputs after one: true)
+text: 200 random sequences, each equal to the model  = false (more than 100 refusals: true, more than 100 outputs after one: true)
