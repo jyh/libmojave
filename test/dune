@@ -357,6 +357,11 @@
  (libraries libmojave pin unix))
 
 (test
+ (name test_channel_text_cr)
+ (modules test_channel_text_cr)
+ (libraries libmojave pin unix))
+
+(test
  (name test_channel_two_streams)
  (modules test_channel_two_streams)
  (libraries libmojave pin unix))

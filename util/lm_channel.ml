@@ -112,6 +112,12 @@ type channel =
      mutable in_buffer    : bytes;
 
      (*
+      * In text mode, in_cr is true if the last read ended in '\r'. It is not
+      * in the buffer: the next read tells whether it is a line ending.
+      *)
+     mutable in_cr        : bool;
+
+     (*
       * For lexing from the buffer.
       * lex_index is the current input position when lexing.
       * Invariant: in_index <= lex_index <= in_max
@@ -273,6 +279,7 @@ let create file kind mode binary fd =
         in_index       = 0;
         in_max         = 0;
         in_buffer      = Bytes.create (succ buf_size);
+        in_cr          = false;
         lex_index      = 0;
 
         out_max        = 0;
@@ -311,6 +318,7 @@ let of_bytes file line char s =
         in_index     = 0;
         in_max       = len;
         in_buffer    = s;
+        in_cr        = false;
         lex_index    = 0;
 
         out_max      = 0;
@@ -346,6 +354,7 @@ let of_fun read write =
      in_index     = 0;
      in_max       = 0;
      in_buffer    = Bytes.create buf_size;
+     in_cr        = false;
      lex_index    = 0;
 
      out_max      = 0;
@@ -389,12 +398,6 @@ let descr channel =
     | None ->
          raise (Unix.Unix_error (Unix.EINVAL, "descr", ""))
 
-let set_binary_mode =
-   if Sys.os_type = "Win32" then
-      (fun info flag -> info.channel_binary <- flag)
-   else
-      (fun _ _ -> ())
-
 let set_io_functions info reader writer =
    info.read_fun <- reader;
    info.write_fun <- writer
@@ -417,6 +420,7 @@ let create_loc_string_aux file line char =
      in_index     = 0;
      in_max       = 0;
      in_buffer    = Bytes.empty;
+     in_cr        = false;
      lex_index    = 0;
 
      out_max      = 0;
@@ -543,6 +547,7 @@ let reset_input_buffer info =
       info.middle_char  <- char;
       info.in_max       <- 0;
       info.in_index     <- 0;
+      info.in_cr        <- false;
       info.lex_index    <- 0
 
 (*
@@ -565,6 +570,39 @@ let shift_input_buffer info keep =
       info.in_index     <- keep;
       info.in_max       <- in_max - drop;
       info.lex_index    <- lex_index - drop
+
+(*
+ * Make a larger input buffer. The buffer of a string channel is the string,
+ * which has no room at all.
+ *)
+let grow_input_buffer info =
+   let buffer = info.in_buffer in
+   let new_buffer = Bytes.create (Stdlib.max (Bytes.length buffer * 2) 32) in
+      Bytes.blit buffer 0 new_buffer 0 info.in_max;
+      info.in_buffer <- new_buffer
+
+(*
+ * Put the '\r' that waits into the buffer, for a caller who does not ask
+ * whether a '\n' follows.
+ *)
+let release_cr info =
+   if info.in_cr then
+      begin
+         if info.in_max = Bytes.length info.in_buffer then
+            grow_input_buffer info;
+         Bytes.set info.in_buffer info.in_max '\r';
+         info.in_max <- succ info.in_max;
+         info.in_cr  <- false
+      end
+
+let set_binary_mode =
+   if Sys.os_type = "Win32" then
+      (fun info flag ->
+         info.channel_binary <- flag;
+         if flag then
+            release_cr info)
+   else
+      (fun _ _ -> ())
 
 let set_line info name line =
    shift_input_buffer info 0;
@@ -649,7 +687,7 @@ let check_range name length off len =
  * Update the current position and line number information.
  *)
 let flush_input info =
-   if info.channel_kind = FileChannel && info.in_max <> 0 && not (two_streams info) then
+   if info.channel_kind = FileChannel && (info.in_max <> 0 || info.in_cr) && not (two_streams info) then
       reset_input_buffer info
 
 (*
@@ -889,44 +927,62 @@ let poll info =
       index <> max
 
 (*
- * Get data when all of the buffer has been read. The location moves past what
- * was in it, but only when data has come: if the reader has none or raises,
- * the buffer still tells a lexer which character stands before the next one.
+ * Read into the input buffer, from off on and at most room characters (more
+ * than one). In text mode, translate the line endings, and hold back a '\r'
+ * at the end. Nothing changes if the reader raises. The answer is 0 only at
+ * the end of the file; a '\r' that was held back is then the last character.
+ *)
+let rec read_input info off room =
+   let buf = info.in_buffer in
+   let held = if info.in_cr then 1 else 0 in
+   let count =
+      try info.read_fun buf (off + held) (room - held) with
+         e ->
+            (* a reader that has output to a file's channel has cleared it *)
+            info.in_cr <- held <> 0;
+            raise e
+   in
+   let total = held + count in
+      if held <> 0 then
+         Bytes.set buf off '\r';
+      info.in_cr <- false;
+      if count = 0 || info.channel_binary then
+         total
+      else if Bytes.get buf (off + total - 1) <> '\r' then
+         squash_text buf off total
+      else
+         begin
+            info.in_cr <- true;
+            if total = 1 then
+               read_input info off room
+            else
+               squash_text buf off (total - 1)
+         end
+
+(*
+ * Get data when all of the buffer has been read. Keep the last character: a
+ * lexer asks for it, also when the reader has no more or raises.
  *)
 let fillbuf info =
-   let line, char = line_of_index info info.in_buffer info.in_max in
-   let binary = info.channel_binary in
-   let buf = info.in_buffer in
-   let reader = info.read_fun in
-   (* Read into the buffer we have (a string channel's is the string), and
-    * in text mode leave room for the extra char read after a \r, as
-    * lex_fill does. *)
-   let len = Bytes.length buf in
-   let count = reader buf 0 (if binary then len else max 0 (len - 1)) in
-   let count =
+   if info.in_index > 1 then
+      shift_input_buffer info 1;
+   if Bytes.length info.in_buffer - info.in_max <= 1 then
+      grow_input_buffer info;
+   let max = info.in_max in
+   let count = read_input info max (Bytes.length info.in_buffer - max) in
       if count = 0 then
          raise End_of_file;
-
-      if binary then
-         count
+      if info.in_max = max then
+         (* in_index is max already *)
+         info.in_max <- max + count
       else
-         let extra =
-            (* Read one extra char if we got an unfortunate read *)
-            if Bytes.get buf (pred count) = '\r' then
-               reader buf count 1
-            else
-               0
-         in
-            squash_text buf 0 (count + extra)
-   in
-      info.start_line   <- line;
-      info.start_char   <- char;
-      info.middle_index <- 0;
-      info.middle_line  <- line;
-      info.middle_char  <- char;
-      info.in_index     <- 0;
-      info.in_max       <- count;
-      info.lex_index    <- 0
+         begin
+            (* The reader has output to a file's channel, which discards the
+             * input: the location is already past the character that was kept. *)
+            Bytes.blit info.in_buffer max info.in_buffer 0 count;
+            info.in_index <- 0;
+            info.in_max   <- count
+         end
 
 (*
  * Get a single char.
@@ -1071,17 +1127,16 @@ let input_entire_line info =
  * Read allows for partial reading.
  *)
 let read info s off len =
+   flush_output info;
+   if info.in_index = info.in_max && len > 0 then
+      release_cr info;
    let index = info.in_index in
-   let max = info.in_max in
-   let buf = info.in_buffer in
-   let reader = info.read_fun in
-   let avail = max - index in
-      flush_output info;
+   let avail = info.in_max - index in
       if avail = 0 then
-         reader s off len
+         info.read_fun s off len
       else
          let amount = min len avail in
-            Bytes.blit buf index s off amount;
+            Bytes.blit info.in_buffer index s off amount;
             info.in_index <- index + amount;
             amount
 
@@ -1102,7 +1157,7 @@ let tell info =
       else
          (* the descriptor is past the whole buffered input; the
           * position is where reading has reached in it *)
-         pos - (info.in_max - info.in_index)
+         pos - (info.in_max - info.in_index) - (if info.in_cr then 1 else 0)
 
 let seek info pos whence =
    (* the descriptor first: a channel without one (a string channel)
@@ -1393,28 +1448,14 @@ struct
       let max = channel.in_max in
       let buffer = channel.in_buffer in
       let start = channel.in_index in
-      let reader = channel.read_fun in
-      let binary = channel.channel_binary in
       let len = Bytes.length buffer in
       let amount = len - max in
          (* If we have space, fill it *)
          if amount > 1 then
-            let count = reader buffer max (pred amount) in
+            let count = read_input channel max amount in
                if count = 0 then
                   eof
                else
-                  let count =
-                     if binary then
-                        count
-                     else
-                        let extra =
-                           if Bytes.get buffer (max + count - 1) = '\r' then
-                              reader buffer (max + count) 1
-                           else
-                              0
-                        in
-                           squash_text buffer max (count + extra)
-                  in
                   let c = Bytes.get buffer max in
                      channel.in_max <- max + count;
                      channel.lex_index <- succ max;
@@ -1436,10 +1477,10 @@ struct
           * Otherwise grow it.
           *)
          else
-            let new_buffer = Bytes.create (Stdlib.max (len * 2) 32) in
-               Bytes.blit buffer 0 new_buffer 0 max;
-               channel.in_buffer <- new_buffer;
+            begin
+               grow_input_buffer channel;
                lex_fill channel
+            end
 
    (*
     * Get the next character in lex mode.
@@ -1476,6 +1517,7 @@ struct
     * Add any remaining buffered text to a buffer.
     *)
    let lex_buffer channel buf =
+      release_cr channel;
       let max = channel.in_max in
       let buffer = channel.in_buffer in
       let start = channel.in_index in

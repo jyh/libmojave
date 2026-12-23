@@ -75,6 +75,17 @@
   written with bytes overwritten, and more than 2,048 bytes failed an
   assertion; after a switch to binary, bytes were written that were never
   output. `test/test_channel_set_mode.ml` checks it against a model.
+- On Windows, input in text mode whose data ended in `"\r"` asked for one
+  character more, to see whether a `"\n"` follows. The program waited for it
+  before it saw the rest (a progress line that ends in `"\r"`), a `"\r\r\n"`
+  that came in parts was not translated, and everything was lost when that
+  read raised. The `"\r"` now waits in the channel for the next read
+  (`test/test_channel_text_cr.ml`).
+- `Lm_channel.set_io_functions` on a channel of `of_string ""`: the input
+  functions gave `End_of_file` without asking the new reader, since the
+  buffer of such a channel is the string, which has no room. A lexer on the
+  same channel read it (`test/test_channel_text_cr.ml`). Before 1.1.0 this
+  raised `Invalid_argument` (#99).
 - On Windows with system threads, `Lm_channel.select` on a pipe channel that
   holds buffered output never saw the output written. `select` starts a
   thread to write it, but waited without releasing the lock of
