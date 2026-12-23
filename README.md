@@ -188,7 +188,7 @@ bug is listed in [`CHANGES.md`](./CHANGES.md), with the defects fixed so far.
 | `test_thread.ml` | pin | `Lm_thread` |
 | `test_thread_event.ml` | pin | `Lm_printf`, `Lm_thread`, `Lm_thread_event` |
 | `test_thread_event_null.ml` | pin | `Lm_thread`, `Lm_thread_event` |
-| `test_thread_pool.ml` | pin | `Lm_channel`, `Lm_thread_pool` |
+| `test_thread_pool.ml` | pin | `Lm_thread_pool` |
 | `test_thread_pool_null.ml` | pin | `Lm_thread_pool` |
 | `test_thread_shell.ml` | pin | `Lm_thread_shell` |
 | `test_thread_state.ml` | model | `Lm_thread` |

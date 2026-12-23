@@ -1010,14 +1010,15 @@ let rec peek_pipes l pipes =
 
 (*
  * Aux function to translate between descriptors and channels.
+ * If release is true, wait without the lock of Lm_thread_pool; the caller
+ * has to hold it.
  *)
-let select_aux rfd_sockets wfd_sockets efd_sockets timeout =
+let select_aux release rfd_sockets wfd_sockets efd_sockets timeout =
    let rfd = List.map descr rfd_sockets in
    let wfd = List.map descr wfd_sockets in
    let efd = List.map descr efd_sockets in
-   (* Release the pool's lock while waiting: an output thread that select_poll
-      started cannot write until it has the lock. *)
-   let rfd, wfd, efd = blocking_section (fun () -> Unix.select rfd wfd efd timeout) () in
+   let wait () = Unix.select rfd wfd efd timeout in
+   let rfd, wfd, efd = if release then blocking_section wait () else wait () in
    let rfd_sockets = List.filter (fun fd -> List.mem (descr fd) rfd) rfd_sockets in
    let wfd_sockets, wrote =
       List.fold_left (fun (wfd_sockets, wrote) fd ->
@@ -1079,8 +1080,9 @@ let rec select_poll rfd_pipes rfd_sockets wfd_pipes wfd_sockets efd_sockets expi
                            poll_interval, false
                in
 
-               (* Perform the select on the sockets *)
-               let rfd, wfd, efd, wrote = select_aux rfd_sockets wfd_sockets efd_sockets timeout in
+               (* Perform the select on the sockets. An output thread cannot
+                  write until it has the pool's lock. *)
+               let rfd, wfd, efd, wrote = select_aux (wfd_pipes <> []) rfd_sockets wfd_sockets efd_sockets timeout in
                   if rfd <> [] || wfd <> [] || efd <> [] then
                      (* Success with a socket *)
                      rfd, wfd, efd

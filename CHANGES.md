@@ -9,10 +9,9 @@
   thread to write it, but waited without releasing the lock of
   `Lm_thread_pool`, so the thread could not run: a `select` with a timeout
   used all of it and returned nothing, and one with no limit never returned.
-  `select` now waits in `Lm_thread_pool.blocking_section`, as reads and
-  writes do. This also lets the pool's other jobs run while `select` waits,
-  on every platform. `test/test_channel_pipe.ml` pins the first on Windows
-  and `test/test_thread_pool.ml` the second everywhere.
+  `select` now releases that lock while it waits for such a thread, as reads
+  and writes do. Every other `select` waits as before.
+  `test/test_channel_pipe.ml` pins it.
 
 ### Tests
 

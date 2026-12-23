@@ -3,11 +3,9 @@
    enabled; one job and wait; five jobs collected by repeated wait (every
    id once, every job run); waitpid on a job just created returns after
    the job has run; blocking_section and resume_inner_section return f's
-   value and pass its exception on; a job runs while the main thread waits
-   in Lm_channel.select. *)
+   value and pass its exception on. *)
 open Pin
 module T = Lm_thread_pool
-module C = Lm_channel
 
 let () =
   line "enabled" "" (string_of_bool T.enabled);
@@ -27,12 +25,4 @@ let () =
   line "blocking_section (fun x -> x + 1) 41" "" (guard (fun () -> string_of_int (T.blocking_section (fun x -> x + 1) 41)));
   line "blocking_section raising Exit" "" (guard (fun () -> T.blocking_section (fun () -> raise Exit) ()));
   line "blocking_section then resume_inner_section inside it" "" (guard (fun () ->
-      string_of_int (T.blocking_section (fun () -> T.resume_inner_section (fun y -> y * 2) 21) ())));
-  let rfd, wfd = Unix.pipe () in
-  let r = C.create "r" C.PipeChannel C.InChannel true (Some rfd) in
-  let ran = ref false in
-  ignore (T.create false (fun () -> ran := true));
-  let ready, _, _ = C.select [ r ] [] [] 0.5 in
-  line "create a job, Lm_channel.select on an empty pipe for 0.5 s: channels ready; the job ran" ""
-    (Printf.sprintf "%d %b" (List.length ready) !ran);
-  C.close r; Unix.close wfd
+      string_of_int (T.blocking_section (fun () -> T.resume_inner_section (fun y -> y * 2) 21) ())))

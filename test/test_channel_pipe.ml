@@ -5,8 +5,10 @@
    every descriptor is selected as a socket, so the same calls take the
    socket branch. Each platform has its own expected file, and Windows has
    one for each thread profile: without system threads the output thread
-   cannot start (Lm_thread_pool_null.create raises). A watchdog ends the
-   test after 10 s, so a hang fails loudly. *)
+   cannot start (Lm_thread_pool_null.create raises). One select is called
+   from a second thread, which does not hold the lock of Lm_thread_pool: the
+   main thread does. A watchdog ends the test after 10 s, so a hang fails
+   loudly. *)
 open Pin
 module C = Lm_channel
 
@@ -27,6 +29,9 @@ let () =
   let r = C.create "r" C.PipeChannel C.InChannel true (Some rfd) in
   let w = C.create "w" C.PipeChannel C.OutChannel true (Some wfd) in
   line "select [r] [] [] 0, nothing written" "" (guard (fun () -> sel [ r ] [] [] 0.0));
+  let answer = ref "" in
+  Thread.join (Thread.create (fun () -> answer := guard (fun () -> sel [ r ] [] [] 0.1)) ());
+  line "select [r] [] [] 0.1 in a second thread, nothing written" "" !answer;
   ignore (Unix.write_substring wfd "x" 0 1);
   line "select [r] [] [] 0, \"x\" in the pipe" "" (guard (fun () -> sel [ r ] [] [] 0.0));
   line "  input_char r" "" (Printf.sprintf "%C" (C.input_char r));

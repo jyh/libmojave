@@ -1,4 +1,5 @@
 select [r] [] [] 0, nothing written  = [] [] []
+select [r] [] [] 0.1 in a second thread, nothing written  = [] [] []
 select [r] [] [] 0, "x" in the pipe  = [r] [] []
   input_char r  = 'x'
 select [r] [] [] 0.3, nothing written  = [] [] [], waited >= 0.25 s: true
