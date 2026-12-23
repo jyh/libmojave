@@ -50,11 +50,10 @@ let child () =
     else if rows = 0 && cols = 0 && y > 0 && x > 0 then say "curses falls back to a size"
     else say "curses %d x %d" y x
   end
-  else begin
-    (* Not a check: the line below keeps the output the same everywhere. *)
-    prerr_endline "test_term_pty: Lm_ncurses is not linked here; its lines are not checked";
+  else
+    (* Not a check: the line keeps the output the same everywhere. The parent
+       says so in the log; this process's stderr is the terminal. *)
     say (if rows = 0 && cols = 0 then "curses falls back to a size" else "curses agrees")
-  end
 
 let rec find s p i =
   if i + String.length p > String.length s then None
@@ -125,6 +124,8 @@ let () =
      | why ->
          Printf.printf "SKIP: test_term_pty: this environment refuses a pseudo-terminal (%s)\n%!" why;
          exit 0);
+    if not Lm_ncurses.curses_enabled then
+      prerr_endline "test_term_pty: this build has no ncurses; the lines about curses are not checked";
     (* The test must run where script(1), stty and sh are missing (as in
        opam-repository's Alpine and Fedora images), so no program is looked
        up by name: PATH names a directory that does not exist. *)

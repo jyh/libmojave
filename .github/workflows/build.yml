@@ -5,6 +5,7 @@ name: Build
 # name -- so the two builds also agree with each other.
 # It runs the pinning tests in test/, fails when one of them was skipped
 # (scripts/no_skip.sh), and checks that the README's table of them is current.
+# It runs them in two of opam-repository's images as well.
 # It builds the Unix code paths only: windows.yml compiles the
 # Win32 branches.
 on:
@@ -29,6 +30,8 @@ jobs:
   # Alpine has OCaml 4.14 here, because OCaml 5.4 does not start in its image
   # on some of the runners ("Failed to allocate signal stack for domain 0", on
   # each of 3 with an Intel processor and on none of 5 with an AMD one).
+  # Fedora's image has no ncurses, so what the library does without it is
+  # tested there; the log names the two tests that check less then.
   opam-images:
     name: tests in the image ocaml/opam:${{ matrix.image }}
     runs-on: ubuntu-latest
