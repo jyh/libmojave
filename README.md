@@ -80,6 +80,7 @@ bug is listed in [`CHANGES.md`](./CHANGES.md), with the defects fixed so far.
 | `test_channel_select.ml` | pin | `Lm_channel` |
 | `test_channel_set_mode.ml` | model | `Lm_channel` |
 | `test_channel_text.ml` | pin | `Lm_channel` |
+| `test_channel_text_cr.ml` | model | `Lm_channel`, `Lm_lexer`, `Lm_printf` |
 | `test_channel_text_write.ml` | pin | `Lm_channel` |
 | `test_channel_two_streams.ml` | model | `Lm_channel`, `Lm_lexer`, `Lm_location`, `Lm_printf` |
 | `test_channel_writer_raises.ml` | pin | `Lm_channel` |
@@ -205,7 +206,7 @@ bug is listed in [`CHANGES.md`](./CHANGES.md), with the defects fixed so far.
 | `test_uname.ml` | pin | `Lm_uname` |
 | `test_unix_util_rest.ml` | pin | `Lm_unix_util` |
 
-145 test files: 63 model checks, 82 pins.
+146 test files: 64 model checks, 82 pins.
 <!-- end test table -->
 
 Known gaps:

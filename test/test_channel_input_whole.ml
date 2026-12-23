@@ -73,6 +73,17 @@ let () =
     line ("a reader that outputs, " ^ name) "" (String.concat ", " [ a; b; d; "said " ^ str (Buffer.contents said) ]))
     [ "input_line", C.input_line; "input_buffer of 4", block 4 ]
 
+(* The same on a file with a descriptor, where output discards the input: the
+   reader does it when all of the input has been read. *)
+let () =
+  let name = Filename.temp_file "whole" ".txt" in
+  let c = C.create name C.FileChannel C.InOutChannel true (Some (Unix.openfile name [ Unix.O_RDWR ] 0)) in
+  let read = parts [ "one\n"; "two\n"; "three\n" ] in
+  C.set_io_functions c (fun b o l -> C.output_string c "?"; read b o l) (fun _ _ l -> l);
+  let l1 = C.input_line c in let l2 = C.input_line c in let l3 = C.input_line c in
+  line "a file whose reader outputs, input_line" "" (String.concat ", " (List.map str [ l1; l2; l3 ]));
+  C.close c; Sys.remove name
+
 (* A file has one position: input after output starts where the output ended. *)
 let () =
   let name = Filename.temp_file "whole" ".txt" in

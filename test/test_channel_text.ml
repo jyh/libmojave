@@ -8,8 +8,8 @@
    the input_char / input_line path, and [read] then returns whatever
    fillbuf left in the buffer: squashed bytes after an input_char, raw
    bytes otherwise. Cases: a write; read and input_char on a lone "\r";
-   both on a "\r\n" that straddles the 4096-byte text fill (the one extra
-   character read after a final "\r"); input_char then read. *)
+   both on a "\r\n" that straddles the 4096-byte text fill (a final "\r"
+   waits for the next read; test_channel_text_cr); input_char then read. *)
 open Pin
 module C = Lm_channel
 

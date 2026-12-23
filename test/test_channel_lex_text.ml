@@ -1,6 +1,6 @@
 (* The lexer's fill on a text-mode Lm_channel (binary = false; Windows
-   only). lex_fill squashes "\r\n" to "\n" as fillbuf does, reading one
-   extra character after a final "\r". Every line of a file is lexed
+   only). lex_fill squashes "\r\n" to "\n" as fillbuf does, and a final
+   "\r" waits for the next read (test_channel_text_cr). Every line of a file is lexed
    (clause [^\n]*\n, and \' for the end) from a text-mode file channel.
    Elsewhere create forces binary, so this compares against a per-platform
    expected file: the Unix one measured, the Windows one a prediction made

@@ -5,6 +5,7 @@ input_buffer of 5 at 1 in 5  = EXN Invalid_argument("Lm_channel.input_buffer")
 then "....." = "onetwo"
 a reader that outputs, input_line  = EAGAIN, "one", "two", said "?"
 a reader that outputs, input_buffer of 4  = EAGAIN, "one\n", "two\n", said "?"
+a file whose reader outputs, input_line  = "one", "two", "three"
 a file, two lines written, input_line  =  at 2:3, EAGAIN at 2:3, "one" at 3:0
 100 random texts  = 100 as the model
 more than 1000 refusals  = true

@@ -75,6 +75,12 @@
   written with bytes overwritten, and more than 2,048 bytes failed an
   assertion; after a switch to binary, bytes were written that were never
   output. `test/test_channel_set_mode.ml` checks it against a model.
+- On Windows, input in text mode whose data ended in `"\r"` asked for one
+  character more, to see whether a `"\n"` follows. The program waited for it
+  before it saw the rest (a progress line that ends in `"\r"`), a `"\r\r\n"`
+  that came in parts was not translated, and everything was lost when that
+  read raised. The `"\r"` now waits in the channel for the next read
+  (`test/test_channel_text_cr.ml`).
 - On Windows with system threads, `Lm_channel.select` on a pipe channel that
   holds buffered output never saw the output written. `select` starts a
   thread to write it, but waited without releasing the lock of
