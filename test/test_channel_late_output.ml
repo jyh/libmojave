@@ -127,3 +127,39 @@ let () =
     line (kind ^ ": 200 random sequences, each equal to the model") "" (Printf.sprintf "%b (more than 100 refusals: %b, more than 100 outputs after one: %b)"
       (!ok = 200) (!refusals > 100) (!late > 100)))
     [ "binary", true; "text", false ]
+
+(* An output that finds the buffer full flushes it, and the flush can be
+   refused. The caller tries the same output again until it is not. An
+   output that is not longer than the buffer (4096 bytes) is taken whole or
+   not at all, so each one arrives once. 200 random sequences. *)
+let () =
+  let good = ref 0 and again = ref 0 in
+  for _ = 1 to 200 do
+    let binary = pick 2 = 0 in
+    let c, wire = channel binary (fun len -> match pick 3 with 0 -> raise refused | 1 -> 1 + pick len | _ -> len) in
+    let all = Buffer.create 100 in
+    let rec insist n f = match f () with
+      | () -> ()
+      | exception Unix.Unix_error (Unix.EAGAIN, _, _) when n > 0 -> incr again; insist (n - 1) f in
+    for _ = 1 to 12 do
+      let s = String.init (if pick 4 = 0 then 4090 + pick 7 else pick 3000) (fun i -> if i mod 61 = 7 then '\n' else Char.chr (97 + pick 26)) in
+      Buffer.add_string all s;
+      insist 200 (fun () -> C.output_string c s);
+      Buffer.add_char all '.';
+      insist 200 (fun () -> C.output_char c '.')
+    done;
+    insist 200 (fun () -> C.flush c);
+    if Buffer.contents wire = on_wire binary (Buffer.contents all) then incr good
+  done;
+  line "200 random sequences, a refused output tried again" ""
+    (Printf.sprintf "each arrived once: %b; at least 200 were refused: %b" (!good = 200) (!again >= 200))
+
+(* A longer output can be taken in part; what is taken is not lost. *)
+let () =
+  let c, wire = channel true (script [ `No ]) in
+  let s = String.init 5000 (fun i -> Char.chr (33 + i mod 90)) in
+  let first = match C.output_string c s with () -> "()" | exception Unix.Unix_error (Unix.EAGAIN, _, _) -> "refused" in
+  C.flush c;
+  let n = Buffer.length wire in
+  line "output_string of 5000 bytes, refused once, then flush" ""
+    (Printf.sprintf "%s; %d bytes arrive, the first ones: %b" first n (Buffer.contents wire = String.sub s 0 n))
