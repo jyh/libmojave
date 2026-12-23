@@ -72,7 +72,7 @@ bug is listed in [`CHANGES.md`](./CHANGES.md), with the defects fixed so far.
 | `test_channel_late_output.ml` | model | `Lm_channel`, `Lm_location` |
 | `test_channel_lex_text.ml` | pin | `Lm_channel`, `Lm_lexer`, `Lm_printf` |
 | `test_channel_model.ml` | model | `Lm_channel` |
-| `test_channel_of_string.ml` | pin | `Lm_channel` |
+| `test_channel_of_string.ml` | pin | `Lm_channel`, `Lm_location` |
 | `test_channel_partial_write.ml` | pin | `Lm_channel` |
 | `test_channel_pipe.ml` | pin | `Lm_channel`, `Lm_thread_pool` |
 | `test_channel_rest.ml` | model | `Lm_channel`, `Lm_location` |
