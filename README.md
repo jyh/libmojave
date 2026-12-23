@@ -228,13 +228,17 @@ Known gaps:
 
 ## Authors
 
-The file headers name Jason Hickey, Aleksey Nogin, Nathaniel Gray, Adam
-Granicz, Justin David Smith, Yegor Bryukhov, Michael Maire and Mark Hayden.
-The copyright lines name the PRL Group at Cornell and Caltech, the Mojave
-Group at Caltech and, in a few files, HRL Laboratories and the City
-University of New York. The history before 2018 has commits under other
-logins too. `cutil/inotify.h` is the Linux inotify header, copyright 2005
-John McCutchan.
+The file headers name nine people: Jason Hickey, Aleksey Nogin, Nathaniel
+Gray, Adam Granicz, Justin David Smith, Geoffrey Irving, Michael Maire, Yegor
+Bryukhov and Mark Hayden. The history before 2018 has commits under other
+logins too.
+
+The copyright lines name the PRL Group and the MetaPRL Group, at Cornell and
+Caltech; the Mojave Group, at Caltech; Cornell University; HRL Laboratories;
+in one file, the City University of New York; and four of the nine in their
+own names: Justin David Smith, Nathaniel Gray, Michael Maire and Aleksey
+Nogin. `cutil/inotify.h` is the Linux inotify header, copyright 2005 John
+McCutchan.
 
 The 2026 refresh was written by Claude models of Anthropic under Jason
 Hickey's direction; the co-author lines of the commits name them.
