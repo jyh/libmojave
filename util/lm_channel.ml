@@ -137,11 +137,13 @@ type channel =
       * write_max is the total amount of data in the write_buffer.
       * write_out is the amount of data in the out_buffer that the write_buffer
       * was made from; what is added to the out_buffer later is not in it.
+      * write_failed is true if the last output thread could not write.
       *)
      mutable write_pid    : int;
      mutable write_index  : int;
      mutable write_max    : int;
      mutable write_out    : int;
+     mutable write_failed : bool;
      mutable write_buffer : bytes;
 
      (*
@@ -257,6 +259,7 @@ let create file kind mode binary fd =
         write_index    = 0;
         write_max      = 0;
         write_out      = 0;
+        write_failed   = false;
         write_buffer   = write_buffer;
 
         read_fun       = default_reader fd;
@@ -294,6 +297,7 @@ let of_bytes file line char s =
         write_index  = 0;
         write_max    = 0;
         write_out    = 0;
+        write_failed = false;
         write_buffer = Bytes.empty;
 
         read_fun     = null_reader;
@@ -328,6 +332,7 @@ let of_fun read write =
      write_index  = 0;
      write_max    = 0;
      write_out    = 0;
+     write_failed = false;
      write_buffer = out_buffer;
 
      read_fun     = read;
@@ -398,6 +403,7 @@ let create_loc_string_aux file line char =
      write_index  = 0;
      write_max    = 0;
      write_out    = 0;
+     write_failed = false;
      write_buffer = out_buffer;
 
      read_fun     = null_reader;
@@ -636,6 +642,7 @@ let flush_output_once info =
  * Flush the buffer, with what is added to it while it is being written.
  *)
 let rec flush_aux info =
+   info.write_failed <- false;
    setup_write_buffer info;
    let buf = info.write_buffer in
    let writer = info.write_fun in
@@ -665,21 +672,50 @@ let flush_output info =
          flush_aux info
 
 (*
- * Start an output thread trying to write the data to the pipe.
+ * The number of output threads that have not finished, over all channels.
+ *)
+let output_threads = ref 0
+
+(*
+ * Start an output thread trying to write the data to the pipe. If it
+ * fails, the next flush of the channel meets the error; a write that would
+ * only block is tried again. The caller may not hold the lock of
+ * Lm_thread_pool, and then the thread can finish before create returns.
+ * If create raises, its job may still be in the queue: it does nothing.
  *)
 let start_output_thread info =
-   let pid = info.write_pid in
-      if pid = 0 then
-         let pid =
+   if info.write_pid = 0 then
+      let live = ref true in
+      let finish () =
+         if !live then
+            begin
+               live := false;
+               info.write_pid <- 0;
+               decr output_threads
+            end
+      in
+         info.write_pid <- -1;
+         incr output_threads;
+         match
             Lm_thread_pool.create false (fun () ->
-                  let () =
-                     try flush_aux info with
-                        Unix.Unix_error _ ->
-                           ()
-                  in
-                     info.write_pid <- 0)
-         in
-            info.write_pid <- pid
+                  match if !live then flush_aux info with
+                     () ->
+                        finish ()
+                   | exception Unix.Unix_error ((Unix.EAGAIN | Unix.EWOULDBLOCK | Unix.EINTR), _, _) ->
+                        finish ()
+                   | exception Unix.Unix_error _ ->
+                        info.write_failed <- true;
+                        finish ()
+                   | exception exn ->
+                        finish ();
+                        raise exn)
+         with
+            pid ->
+               if info.write_pid <> 0 then
+                  info.write_pid <- pid
+          | exception exn ->
+               finish ();
+               raise exn
 
 let start_output_threads wfd_pipe =
    List.iter start_output_thread wfd_pipe
@@ -991,13 +1027,14 @@ let rec find_read_nonempty l rfd =
          l
 
 (*
- * Find output channels with empty buffers.
+ * Find output channels that a write will not block: the buffer is empty,
+ * or the last write failed and the next one will report it.
  *)
 let rec find_write_empty l wfd =
    match wfd with
       fd :: wfd ->
          let l =
-            if fd.out_max = 0 || fd.out_expand then
+            if fd.out_max = 0 || fd.out_expand || fd.write_failed then
                fd :: l
             else
                l
@@ -1025,13 +1062,27 @@ let rec peek_pipes l pipes =
          l
 
 (*
+ * Wait without the lock of Lm_thread_pool while an output thread has not
+ * finished: it cannot write until it has the lock. A caller that does not
+ * hold the lock cannot release it (Sys_error), and has no need to.
+ *)
+let wait_for_output_threads f =
+   if !output_threads = 0 then
+      f ()
+   else
+      let released = ref false in
+         try blocking_section (fun () -> released := true; f ()) () with
+            Sys_error _ when not !released ->
+               f ()
+
+(*
  * Aux function to translate between descriptors and channels.
  *)
 let select_aux rfd_sockets wfd_sockets efd_sockets timeout =
    let rfd = List.map descr rfd_sockets in
    let wfd = List.map descr wfd_sockets in
    let efd = List.map descr efd_sockets in
-   let rfd, wfd, efd = Unix.select rfd wfd efd timeout in
+   let rfd, wfd, efd = wait_for_output_threads (fun () -> Unix.select rfd wfd efd timeout) in
    let rfd_sockets = List.filter (fun fd -> List.mem (descr fd) rfd) rfd_sockets in
    let wfd_sockets, wrote =
       List.fold_left (fun (wfd_sockets, wrote) fd ->

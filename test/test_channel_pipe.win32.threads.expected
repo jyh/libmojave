@@ -1,0 +1,30 @@
+select [r] [] [] 0, nothing written  = [] [] []
+select [r] [] [] 0.1 in a second thread, nothing written  = [] [] []
+select [r] [] [] 0, "x" in the pipe  = [r] [] []
+  input_char r  = 'x'
+select [r] [] [] 0.3, nothing written  = [] [] [], waited >= 0.25 s: true
+select [r] [] [] (-1), "y" written after 0.3 s  = [r] [] [], waited >= 0.25 s: true
+  input_char r  = 'y'
+select [] [w] [] 1.0 in a second thread, "abc" buffered in w  = EXN Invalid_argument("Thread.create: current thread is unknown")
+  flush w, read the pipe  = "abc"
+select [] [w] [] 0, w's buffer empty  = [] [w] []
+select [] [w] [] 0, "zz" buffered in w  = [] [] []
+  after flush w, read the pipe  = "zz"
+select [] [w] [] 2.0, "abc" buffered in w  = [] [w] []
+  after flush w, read the pipe  = "abc"
+select [] [w] [] (-1), "de" buffered in w  = [] [w] []
+  after flush w, read the pipe  = "de"
+select [] [w] [] 0.3, the pipe full, "AAAA" buffered in w  = [] [] []
+  output "BBBB", flush w, close w: the reader has, without the dots  = "AAAABBBB"
+select [] [w] [] 0, "ping" buffered in w  = [] [] []
+  select [r] [] [] 2.0, for the answer  = [r] [] []
+select [] [w] [] 2.0, "one" buffered in w, the lock released  = [] [w] []
+  the same again with "two"  = [] [w] []
+  flush w, read the pipe  = "onetwo"
+select [] [w] [] (-1), "abc" buffered in w, no reader  = [] [w] []
+  flush w  = Unix_error from write
+select [] [w] [] (-1), "abc" buffered in w, the writer fails  = [] [w] []
+  the writer works again, flush w  = ()
+  select [] [w] [] 0, "de" buffered in w  = [] [] []
+  flush w, read the pipe  = "abcde"
+select [r] [] [] 0.3, a job of the pool ready to run  = [] [] [], the job ran: false

@@ -33,10 +33,13 @@ jobs:
       - run: opam install -y dune dune-configurator
       - name: build (null threads)
         run: opam exec -- dune build
-      # This runs the tests too, with the system threads.
-      - name: build (system threads)
+      # `dune build` runs the test programs and compares nothing; `dune runtest`
+      # compares their output with test/*.expected.
+      - name: build and test (system threads)
         shell: bash
-        run: bash scripts/no_skip.sh opam exec -- dune build --profile threads
+        run: |
+          opam exec -- dune build --profile threads
+          bash scripts/no_skip.sh opam exec -- dune runtest --profile threads
       - name: pinning tests (some use test/*.win32.expected)
         shell: bash
         run: bash scripts/no_skip.sh opam exec -- dune runtest
