@@ -1400,28 +1400,15 @@ struct
       channel.lex_index - channel.in_index
 
    (*
-    * Get the location of the buffer.
+    * Get the location of the lexeme: off characters from in_index, as
+    * lex_string takes them. The lexer has looked past them.
     *)
    let lex_loc channel off =
-      let line = channel.start_line in
-      let char = channel.start_char in
-      let file = channel.channel_file in
-      let index = channel.lex_index in
+      let start = channel.in_index in
       let buffer = channel.in_buffer in
-      let max = channel.in_max in
-      let line1, char1 =
-         if index > max then
-            line, char
-         else
-            line_of_index channel buffer index
-      in
-      let line2, char2 =
-         if index + off > max then
-            line1, char1
-         else
-            line_of_index channel buffer (index + off)
-      in
-         create_loc file line1 char1 line2 char2
+      let line1, char1 = line_of_index channel buffer start in
+      let line2, char2 = line_of_index channel buffer (start + off) in
+         create_loc channel.channel_file line1 char1 line2 char2
 
    (*
     * Add any remaining buffered text to a buffer.

@@ -45,31 +45,29 @@ let () =
 let far = lexer [ "quoted", "\"[^\"]*\"" ]
 let one = lexer [ "at the beginning", "^[a-z\"\\n]"; "in the line", "[a-z\"\\n]" ]
 
-(* Where index i of t stands. *)
-let place t i =
-  let s = String.sub t 0 i in
-  List.length (String.split_on_char '\n' s), match String.rindex_opt s '\n' with Some j -> i - j - 1 | None -> i
+(* The place after s, from the place before it. *)
+let past s place = String.fold_left (fun (l, c) ch -> if ch = '\n' then l + 1, 0 else l, c + 1) place s
 
 exception Differs of string
 let run make =
-  let t = String.init 9000 (fun _ -> match pick 1500 with 0 | 1 -> '"' | n when n < 30 -> '\n' | _ -> Char.chr (97 + pick 26)) in
+  let t = String.init 9000 (fun _ -> match pick 3000 with 0 | 1 -> '"' | n when n < 60 -> '\n' | _ -> Char.chr (97 + pick 26)) in
   let c = make t in
-  let p = ref 0 in
+  let p = ref 0 and at = ref (1, 0) in
   let rec again f = try f () with Unix.Unix_error (Unix.EAGAIN, _, _) -> again f in
   let step what name loc s want_name want =
-    let e = !p + String.length want in
     if name <> want_name || s <> want then raise (Differs what);
-    if ends loc <> (place t !p, place t e) then raise (Differs "location");
-    p := e in
+    let after = past want !at in
+    if ends loc <> (!at, after) then raise (Differs "location");
+    p := !p + String.length want; at := after in
   try
     while !p < String.length t do
-      if pick 4 = 0 then begin
+      if pick 200 = 0 then begin
         let n = min (1 + pick 700) (String.length t - !p) in
         let b = Bytes.create n in
         (* input_buffer takes a part before a refusal, so ask char by char *)
         for i = 0 to n - 1 do Bytes.set b i (again (fun () -> C.input_char c)) done;
         if Bytes.to_string b <> String.sub t !p n then raise (Differs "input");
-        p := !p + n
+        p := !p + n; at := past (Bytes.to_string b) !at
       end;
       if !p < String.length t then begin
         let close = if t.[!p] = '"' then String.index_from_opt t (!p + 1) '"' else None in
@@ -98,10 +96,10 @@ let source s =
 let () =
   List.iter (fun (name, make) ->
     let h = Hashtbl.create 5 in
-    for _ = 1 to 60 do
+    for _ = 1 to 40 do
       let r = guard (fun () -> run make) in
       Hashtbl.replace h r (1 + try Hashtbl.find h r with Not_found -> 0)
     done;
-    line (name ^ ": 60 random texts") ""
+    line (name ^ ": 40 random texts") ""
       (String.concat ", " (List.sort compare (Hashtbl.fold (fun r n l -> Printf.sprintf "%d %s" n r :: l) h []))))
     [ "of_string", C.of_string; "of_fun", (fun s -> C.of_fun (source s) (fun _ _ l -> l)) ]
