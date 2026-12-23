@@ -135,10 +135,13 @@ type channel =
       * write_pid is the pid of the output thread, or 0 if there is no output thread.
       * write_index is the amount of data that has been written to the file.
       * write_max is the total amount of data in the write_buffer.
+      * write_out is the amount of data in the out_buffer that the write_buffer
+      * was made from; what is added to the out_buffer later is not in it.
       *)
      mutable write_pid    : int;
      mutable write_index  : int;
      mutable write_max    : int;
+     mutable write_out    : int;
      mutable write_buffer : bytes;
 
      (*
@@ -253,6 +256,7 @@ let create file kind mode binary fd =
         write_pid      = 0;
         write_index    = 0;
         write_max      = 0;
+        write_out      = 0;
         write_buffer   = write_buffer;
 
         read_fun       = default_reader fd;
@@ -289,6 +293,7 @@ let of_bytes file line char s =
         write_pid    = 0;
         write_index  = 0;
         write_max    = 0;
+        write_out    = 0;
         write_buffer = Bytes.empty;
 
         read_fun     = null_reader;
@@ -322,6 +327,7 @@ let of_fun read write =
      write_pid    = 0;
      write_index  = 0;
      write_max    = 0;
+     write_out    = 0;
      write_buffer = out_buffer;
 
      read_fun     = read;
@@ -391,6 +397,7 @@ let create_loc_string_aux file line char =
      write_pid    = 0;
      write_index  = 0;
      write_max    = 0;
+     write_out    = 0;
      write_buffer = out_buffer;
 
      read_fun     = null_reader;
@@ -533,23 +540,29 @@ let set_line info name line =
    info.channel_file <- Lm_symbol.add name
 
 (*
- * Reset the output buffer.
- * This resets the start line and position if this is a file.
+ * The write buffer has been written: drop its data from the output buffer.
+ * Keep the data that was added after the write buffer was made (the write
+ * may have stopped part of the way, or be the work of an output thread).
+ * This moves the start line and position if this is a file.
  * For pipes and sockets, input and output are independent.
  *)
-let reset_output_buffer info =
+let release_output_buffer info =
+   let written = info.write_out in
+   let rest = info.out_max - written in
    if info.channel_kind = FileChannel then
       begin
-         let line, char = line_of_index info info.out_buffer info.out_max in
+         let line, char = line_of_index info info.out_buffer written in
             info.start_line   <- line;
             info.start_char   <- char;
             info.middle_index <- 0;
             info.middle_line  <- line;
             info.middle_char  <- char
       end;
-   info.out_max      <- 0;
+   Bytes.blit info.out_buffer written info.out_buffer 0 rest;
+   info.out_max      <- rest;
    info.write_index  <- 0;
-   info.write_max    <- 0
+   info.write_max    <- 0;
+   info.write_out    <- 0
 
 (************************************************************************
  * Output string buffers.
@@ -593,15 +606,15 @@ let flush_input info =
  *)
 let setup_write_buffer info =
    if info.write_max = 0 then
-      if info.channel_binary then
-         begin
-            info.write_index <- 0;
-            info.write_max <- info.out_max
-         end
-      else
-         let wmax = expand_text info.out_buffer info.out_max info.write_buffer in
-            info.write_index <- 0;
-            info.write_max <- wmax
+      let wmax =
+         if info.channel_binary then
+            info.out_max
+         else
+            expand_text info.out_buffer info.out_max info.write_buffer
+      in
+         info.write_index <- 0;
+         info.write_max <- wmax;
+         info.write_out <- info.out_max
 
 (*
  * Flush the buffer, but write only once.
@@ -615,14 +628,14 @@ let flush_output_once info =
    let count = write buf off (max - off) in
    let off' = off + count in
       if off' = max then
-         reset_output_buffer info
+         release_output_buffer info
       else
          info.write_index <- off'
 
 (*
- * Flush the buffer.
+ * Flush the buffer, with what is added to it while it is being written.
  *)
-let flush_aux info =
+let rec flush_aux info =
    setup_write_buffer info;
    let buf = info.write_buffer in
    let writer = info.write_fun in
@@ -638,7 +651,9 @@ let flush_aux info =
                write ()
    in
       write ();
-      reset_output_buffer info
+      release_output_buffer info;
+      if info.out_max <> 0 then
+         flush_aux info
 
 let flush_output info =
    let pid = info.write_pid in
@@ -907,7 +922,8 @@ let flush = flush_output
 let tell info =
    let pos = Unix.lseek (descr info) 0 Unix.SEEK_CUR in
       if info.out_max <> 0 then
-         pos + info.out_max
+         (* the descriptor is past the part that is already written *)
+         pos + info.out_max - info.write_index
       else
          (* the descriptor is past the whole buffered input; the
           * position is where reading has reached in it *)

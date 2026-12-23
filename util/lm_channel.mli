@@ -107,7 +107,11 @@ val input_entire_line : t -> string
  *)
 val read          : t -> bytes -> int -> int -> int
 
-(* Flush data to the channel *)
+(*
+ * Flush data to the channel. If the write raises, what is not written yet
+ * stays in the buffer, and what is output after that joins it; the next
+ * flush writes both.
+ *)
 val flush         : t -> unit
 
 (* Buffered IO *)
