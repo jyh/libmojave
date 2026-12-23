@@ -32,9 +32,9 @@
 - Windows CI compares the tests' output with system threads too. It ran the
   tests in that profile and compared nothing, so `test_thread`,
   `test_thread_event`, `test_thread_pool` and `test_thread_state`, which
-  exist only there, had never been checked on Windows. They pass; the defect
-  above is the one difference that it found.
-
+  exist only there, had never been checked on Windows. They pass; the one
+  difference that it found is the first defect above, and reading that code
+  found the others.
 - `test/test_term_pty.ml` opens its pseudo-terminal itself (`posix_openpt`,
   `grantpt`, `unlockpt` and `ptsname` through `test_term_pty_stubs.c`) and
   sets its size with `TIOCSWINSZ`, as `stty` does. It ran five programs by
