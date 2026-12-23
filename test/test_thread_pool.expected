@@ -5,4 +5,4 @@ waitpid on a job just created: it has run when waitpid returns  = true
 blocking_section (fun x -> x + 1) 41  = 42
 blocking_section raising Exit  = EXN Stdlib.Exit
 blocking_section then resume_inner_section inside it  = 42
-a job flushes "abcdef", the main thread outputs "GH" meanwhile, waitpid, flush: written  = true "abcdef"
+a job flushes "abcdef", the main thread outputs "GH" meanwhile, waitpid, flush: written  = true "abcdefGH"

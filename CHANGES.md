@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Fixed
+
+- `Lm_channel` lost output that was added while an earlier write was
+  pending. When a flush stopped part of the way (the descriptor does not
+  block and gave `EAGAIN`, or the writer of `of_fun` raised), or `select`
+  wrote only a part, or the output thread of a Windows pipe was still
+  writing, anything output before the rest was written was dropped without
+  an error. It is now kept and written after the rest.
+  `test/test_channel_late_output.ml` checks it against a model.
+- `Lm_channel.tell` counted the part of the buffer that such a flush had
+  already written a second time.
+
 ### Tests
 
 - `test/test_term_pty.ml` opens its pseudo-terminal itself (`posix_openpt`,
