@@ -27,16 +27,21 @@
   `test/test_channel_late_output.ml` checks it against a model.
 - `Lm_channel.tell` counted the part of the buffer that such a flush had
   already written a second time.
-- When the system took a part of a write and refused the rest (a full disk,
-  a file size limit), `Lm_channel` did not know of that part, and the next
-  flush wrote it again. The part is now counted, and the next write meets the
-  error. `Lm_channel.write` returns how much it wrote; it raised in that case.
+- When the system took a part of a write and refused the rest (a file size
+  limit, a reader that went away, a signal, a full disk), `Lm_channel` did
+  not know of that part, and the next flush wrote it again. The part is now
+  counted, and the next write meets the error. `Lm_channel.write` returns how
+  much it wrote; it raised in that case.
   `test/test_channel_partial_write.ml` pins it.
 - On Windows, `Lm_channel.set_binary_mode` spoiled the output of a channel
   that was created in the other mode. After a switch to text, `"a\nb"` was
   written with bytes overwritten, and more than 2,048 bytes failed an
   assertion; after a switch to binary, bytes were written that were never
   output. `test/test_channel_set_mode.ml` checks it against a model.
+- Output to a channel of `Lm_channel.of_string`, which has no output buffer,
+  was cut short without an error when a writer from `set_io_functions` took
+  only a part of it. The writer is now called again for the rest.
+  `test/test_channel_of_string.ml` pins it.
 
 ### Tests
 
