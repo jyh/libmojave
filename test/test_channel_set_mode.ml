@@ -66,6 +66,30 @@ let pending binary taken =
 
 let () = List.iter (fun binary -> pending binary 0; pending binary 2) [ true; false ]
 
+(* The same when a select has written the first two bytes: select writes to a
+   socket that is ready, once each time. The writer here keeps what it gets,
+   so the socket itself carries nothing. *)
+let selected binary =
+  let a, b = Unix.socketpair Unix.PF_UNIX Unix.SOCK_STREAM 0 in
+  let c = C.create "c" C.SocketChannel C.OutChannel binary (Some a) in
+  let wire = Buffer.create 100 in
+  C.set_io_functions c (fun _ _ _ -> 0) (fun buf off len ->
+    let n = min 2 len in Buffer.add_subbytes wire buf off n; n);
+  let first = "a\nb\nc\n" and second = "d\ne" in
+  let select () = ignore (C.select [] [ c ] [] 5.0) in
+  C.output_string c first;
+  select ();
+  let taken = Buffer.length wire in
+  C.set_binary_mode c (not binary);
+  C.output_string c second;
+  for _ = 1 to 20 do select () done;
+  line (Printf.sprintf "%s, a select, then %s, then more of them" (mode binary) (mode (not binary))) ""
+    (Printf.sprintf "%d bytes at first, the first in the old mode, the second in the new: %b" taken
+      (Buffer.contents wire = on_wire binary first ^ on_wire (not binary) second));
+  Unix.close a; Unix.close b
+
+let () = selected true; selected false
+
 let state = ref 86421
 let next () = state := (!state * 1103515245 + 12345) land 0x7fffffff; !state lsr 8
 let pick n = next () mod n
