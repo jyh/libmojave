@@ -1,0 +1,76 @@
+(* Lm_channel, a channel for both directions whose input and output have
+   nothing to do with each other (2026-12-22): of_fun, and a pipe and a
+   socket channel with functions of their own. Output must not take away
+   input that is buffered and not read, and the location is where reading
+   has reached. First a program that answers each line it reads. Then 200
+   random sequences for each kind, against a model: the input is a cursor on
+   a text, the output a Buffer; loc is checked after each step, also while
+   output waits in the buffer. The reader gives a random part of what is
+   asked. *)
+open Pin
+module C = Lm_channel
+
+let state = ref 1222
+let next () = state := (!state * 1103515245 + 12345) land 0x7fffffff; !state lsr 8
+let pick n = next () mod n
+let text n = String.init n (fun _ -> match pick 9 with 0 -> '\n' | _ -> Char.chr (97 + pick 26))
+
+let source s part =
+  let off = ref 0 in
+  fun b o l ->
+    let n = min l (String.length s - !off) in
+    let n = if part && n > 1 then 1 + pick n else n in
+    Bytes.blit_string s !off b o n; off := !off + n; n
+
+let sink () =
+  let wire = Buffer.create 100 in
+  wire, fun b o l -> Buffer.add_subbytes wire b o l; l
+
+let made kind read write =
+  let c = C.create "c" kind C.InOutChannel true None in
+  C.set_io_functions c read write; c
+
+let kinds = [ "of_fun", C.of_fun; "a pipe channel", made C.PipeChannel; "a socket channel", made C.SocketChannel;
+              "a file channel with no descriptor", made C.FileChannel ]
+
+let where c = let _, l, ch, _, _ = Lm_location.dest_loc (C.loc c) in l, ch
+
+let echo make =
+  let wire, write = sink () in
+  let c = make (source "one\ntwo\nthree\n" false) write in
+  let rec go n = if n = 0 then "no end" else match C.input_line c with
+    | l -> C.output_string c ("<" ^ l ^ ">"); C.flush c; go (n - 1)
+    | exception End_of_file -> str (Buffer.contents wire) in
+  go 10
+
+let run make =
+  let t = text 9000 and good = ref true and p = ref 0 in
+  let wire, write = sink () in
+  let c = make (source t true) write in
+  let sent = Buffer.create 100 in
+  let check b = if not b then good := false in
+  for _ = 1 to 30 do
+    (match pick 6 with
+     | 0 -> check (C.input_char c = t.[!p]); incr p
+     | 1 -> let n = 1 + pick 200 in
+       let b = Bytes.create n in C.input_buffer c b 0 n; check (Bytes.to_string b = String.sub t !p n); p := !p + n
+     | 2 -> let e = String.index_from t !p '\n' in
+       check (C.input_line c = String.sub t !p (e - !p)); p := e + 1
+     | 3 -> let s = text (pick 30) in C.output_string c s; Buffer.add_string sent s
+     | 4 -> C.output_char c 'X'; Buffer.add_char sent 'X'
+     | _ -> C.flush c; check (Buffer.contents wire = Buffer.contents sent));
+    let before = String.sub t 0 !p in
+    let line = List.length (String.split_on_char '\n' before) in
+    let start = match String.rindex_opt before '\n' with Some i -> i + 1 | None -> 0 in
+    check (where c = (line, !p - start))
+  done;
+  C.flush c;
+  !good && Buffer.contents wire = Buffer.contents sent
+
+let () =
+  List.iter (fun (name, make) ->
+    line (name ^ ": answer each line that is read") "" (guard (fun () -> echo make));
+    let ok = ref 0 in
+    for _ = 1 to 200 do if (try run make with End_of_file | Not_found | Invalid_argument _ -> false) then incr ok done;
+    line (name ^ ": 200 random sequences, data and location as the model") "" (string_of_bool (!ok = 200)))
+    kinds

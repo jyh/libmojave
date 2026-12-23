@@ -136,6 +136,10 @@ let () =
   read_after "output_buffer of 0 bytes" (fun ch -> C.output_buffer ch "xyz" 1 0);
   read_after "write of 0 bytes" (fun ch -> ignore (C.write ch (Bytes.of_string "xyz") 1 0));
   read_after "output_string \"X\"" (fun ch -> C.output_string ch "X");
+  read_after "write of 1 byte" (fun ch -> ignore (C.write ch (Bytes.of_string "X") 0 1));
+  let refused f ch = match f ch with () -> print_string "no exception, " | exception Invalid_argument _ -> () in
+  read_after "output_buffer past the end of its string" (refused (fun ch -> C.output_buffer ch "abc" 5 2));
+  read_after "write past the end of its string" (refused (fun ch -> ignore (C.write ch (Bytes.of_string "abc") 5 2)));
   Sys.remove tmp
 
 let () =
