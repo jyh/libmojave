@@ -37,9 +37,12 @@
   is now kept (`test/test_channel_two_streams.ml`).
 - `Lm_channel.loc` was wrong once the input functions had read more than one
   buffer (4096 bytes): after line 500 of a file it said line 34. It was wrong
-  too on a pipe or socket channel for both directions, after a `loc` while
-  output was buffered. The lexer keeps its own count and was right
-  (`test/test_channel_two_streams.ml`).
+  too on a pipe or socket channel: for both directions, after a `loc` while
+  output was buffered, and for output only, once the output was flushed. The
+  lexer keeps its own count and was right. `loc` is now the input's location
+  on every channel that is not for output only, except a file with a
+  descriptor, so a channel of `of_fun` that is only written to stays at line 1
+  (`test/test_channel_two_streams.ml`, `test/test_channel_fd.ml`).
 - `Lm_channel.output_string` and `output_buffer` could take a part of the
   string and then raise, when the buffer filled and its flush was refused. A
   caller that tried again sent that part twice, and one that did not lost the

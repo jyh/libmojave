@@ -104,9 +104,10 @@ val seek            : t -> int -> Unix.seek_command -> int
 
 (*
  * The line and character that the input functions have reached, or the
- * output functions on a channel for output only. On a channel for both it is
- * the input's, except on a file with a descriptor, which has one position.
- * What read takes straight from the descriptor is not counted.
+ * output functions on a channel for output only. On any other channel it is
+ * the input's, also when the channel is only written to, except on a file
+ * with a descriptor, which has one position. What read takes straight from
+ * the descriptor and what write puts there are not counted.
  *)
 val loc             : t -> loc
 

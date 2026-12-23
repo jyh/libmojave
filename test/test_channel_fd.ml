@@ -168,6 +168,7 @@ let () =
   let a, b = Unix.socketpair Unix.PF_UNIX Unix.SOCK_STREAM 0 in
   let c = C.create "socket" C.SocketChannel C.InOutChannel true (Some a) in
   ignore (Unix.write_substring b "one\ntwo\nthree\n" 0 14);
+  Unix.shutdown b Unix.SHUTDOWN_SEND; (* input that is lost is an end of file, not a wait *)
   let l1 = C.input_line c in
   let p1 = at c in
   C.output_string c "a\nb\nxy";

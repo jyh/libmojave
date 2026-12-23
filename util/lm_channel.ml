@@ -570,25 +570,24 @@ let set_line info name line =
    info.channel_file <- Lm_symbol.add name
 
 (*
- * A channel for both directions is two streams if it is a pipe or a socket,
- * or if it has functions and no descriptor: output has no effect on the
- * input, and the location is where reading has reached. A file with a
- * descriptor has one position for both.
+ * Input has a stream of its own on a pipe or a socket, and on a channel with
+ * functions and no descriptor: output has no effect on the input, and the
+ * location is where reading has reached. A file with a descriptor has one
+ * position for both, and a channel for output only has no input.
  *)
 let two_streams info =
-   info.channel_mode = InOutChannel && (info.channel_kind <> FileChannel || info.channel_fd = None)
+   info.channel_mode <> OutChannel && (info.channel_kind <> FileChannel || info.channel_fd = None)
 
 (*
  * The write buffer has been written: drop its data from the output buffer.
  * Keep the data that was added after the write buffer was made (the write
  * may have stopped part of the way, or be the work of an output thread).
- * This moves the start line and position if this is a file.
- * For pipes and sockets, input and output are independent.
+ * This moves the start line and position, unless they are the input's.
  *)
 let release_output_buffer info =
    let written = info.write_out in
    let rest = info.out_max - written in
-   if info.channel_kind = FileChannel && not (two_streams info) then
+   if not (two_streams info) then
       begin
          let line, char = line_of_index info info.out_buffer written in
             info.start_line   <- line;
@@ -634,14 +633,11 @@ let to_string info =
 (*
  * Flush the input.
  * When output is started, the remaining input is discarded: a file has one
- * position. A channel of two streams keeps its input, and so does one with no
- * output buffer (an input-only string channel).
+ * position. A channel of two streams keeps its input.
  * Update the current position and line number information.
  *)
 let flush_input info =
-   if info.channel_kind = FileChannel && info.in_max <> 0
-      && Bytes.length info.out_buffer <> 0 && not (two_streams info)
-   then
+   if info.channel_kind = FileChannel && info.in_max <> 0 && not (two_streams info) then
       reset_input_buffer info
 
 (*
@@ -888,11 +884,12 @@ let poll info =
       index <> max
 
 (*
- * Get data when the buffer is empty. The location moves past what was in it.
+ * Get data when all of the buffer has been read. The location moves past what
+ * was in it, but only when data has come: if the reader has none or raises,
+ * the buffer still tells a lexer which character stands before the next one.
  *)
 let fillbuf info =
-   if info.in_max <> 0 then
-      reset_input_buffer info;
+   let line, char = line_of_index info info.in_buffer info.in_max in
    let binary = info.channel_binary in
    let buf = info.in_buffer in
    let reader = info.read_fun in
@@ -917,8 +914,14 @@ let fillbuf info =
          in
             squash_text buf 0 (count + extra)
    in
-      info.in_index <- 0;
-      info.in_max <- count
+      info.start_line   <- line;
+      info.start_char   <- char;
+      info.middle_index <- 0;
+      info.middle_line  <- line;
+      info.middle_char  <- char;
+      info.in_index     <- 0;
+      info.in_max       <- count;
+      info.lex_index    <- 0
 
 (*
  * Get a single char.

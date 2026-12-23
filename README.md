@@ -67,7 +67,7 @@ bug is listed in [`CHANGES.md`](./CHANGES.md), with the defects fixed so far.
 | `test_big_int.ml` | model | `Lm_big_int`, `Lm_num` |
 | `test_bitmatrix.ml` | model | `Lm_bitmatrix` |
 | `test_channel.ml` | pin | `Lm_channel` |
-| `test_channel_fd.ml` | model | `Lm_channel` |
+| `test_channel_fd.ml` | model | `Lm_channel`, `Lm_location` |
 | `test_channel_fork.ml` | pin | `Lm_channel` |
 | `test_channel_late_output.ml` | model | `Lm_channel`, `Lm_location` |
 | `test_channel_lex_text.ml` | pin | `Lm_channel`, `Lm_lexer`, `Lm_printf` |
@@ -80,7 +80,7 @@ bug is listed in [`CHANGES.md`](./CHANGES.md), with the defects fixed so far.
 | `test_channel_set_mode.ml` | model | `Lm_channel` |
 | `test_channel_text.ml` | pin | `Lm_channel` |
 | `test_channel_text_write.ml` | pin | `Lm_channel` |
-| `test_channel_two_streams.ml` | model | `Lm_channel`, `Lm_location` |
+| `test_channel_two_streams.ml` | model | `Lm_channel`, `Lm_lexer`, `Lm_location`, `Lm_printf` |
 | `test_channel_writer_raises.ml` | pin | `Lm_channel` |
 | `test_command_util.ml` | pin | `Lm_command_util` |
 | `test_config.ml` | pin | `Lm_config` |
