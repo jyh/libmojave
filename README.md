@@ -192,7 +192,7 @@ bug is listed in [`CHANGES.md`](./CHANGES.md), with the defects fixed so far.
 | `test_symbol_model.ml` | model | `Lm_printf`, `Lm_symbol`, `Lm_symbol_hash` |
 | `test_table_compose.ml` | model | `Lm_printf`, `Lm_splay_table` |
 | `test_term_pty.ml` | pin | `Lm_ncurses`, `Lm_termsize` |
-| `test_terminfo.ml` | pin | `Lm_terminfo` |
+| `test_terminfo.ml` | pin | `Lm_ncurses`, `Lm_terminfo` |
 | `test_thread.ml` | pin | `Lm_thread` |
 | `test_thread_event.ml` | pin | `Lm_printf`, `Lm_thread`, `Lm_thread_event` |
 | `test_thread_event_null.ml` | pin | `Lm_thread`, `Lm_thread_event` |
