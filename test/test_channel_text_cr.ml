@@ -55,7 +55,10 @@ let lexer = snd (L.add_clause (snd (L.add_clause L.empty "any" "[a-z\r\n]")) "en
 let by_char c = String.make 1 (C.input_char c)
 let by_line c = C.input_entire_line c
 let by_lexer c = match L.lex lexer c with "any", _, s, _ -> s | _ -> raise End_of_file
-let mixed c = match pick 3 with 0 -> by_char c | 1 -> by_line c | _ -> by_lexer c
+(* A read of nothing asks nothing: the "\r" goes on waiting. *)
+let mixed c =
+  if pick 4 = 0 then ignore (C.read c Bytes.empty 0 0);
+  match pick 3 with 0 -> by_char c | 1 -> by_line c | _ -> by_lexer c
 
 let all f c =
   let b = Buffer.create 100 in
@@ -143,4 +146,43 @@ let () =
     let s = String.init 5 (fun _ -> C.input_char c) in
     let _, l, ch, _, _ = Lm_location.dest_loc (C.loc c) in Printf.sprintf "%s at %d:%d" (str s) l ch));
   C.close c;
+  let c = file "" in
+  let read = parts [ "xyz\r"; "!"; "bc" ] in
+  C.set_io_functions c (fun b o l -> C.output_string c "?"; read b o l) (fun _ _ l -> l);
+  line "the same, and then it refuses" "" (guard (fun () -> str (String.concat "" (List.init 5 (fun _ -> again (fun () -> by_char c))))));
+  C.close c;
   Sys.remove name
+
+(* Who does not ask what follows gets the "\r" at once, and it counts. *)
+let () =
+  let at c = let _, l, ch, _, _ = Lm_location.dest_loc (C.loc c) in Printf.sprintf "at %d:%d" l ch in
+  let lexer = snd (L.add_clause (snd (L.add_clause L.empty "at the beginning" "^[a-z\r\n]")) "in the line" "[a-z\r\n]") in
+  let lex c = let name, _, s, _ = L.lex lexer c in name ^ " " ^ str s in
+  let c = channel [ "a\r"; "!"; "\nb" ] in
+  ignore (C.input_char c); C.set_binary_mode c true;
+  let p = C.poll c in
+  line "\"a\\r\", then binary mode: poll, a character, where" "" (guard (fun () -> let s = str (by_char c) in Printf.sprintf "%b, %s, %s" p s (at c)));
+  (* "^" matches after a "\r" as well *)
+  let c = channel [ "x\r"; "a" ] in
+  ignore (C.input_char c);
+  let b = Bytes.create 1 in
+  line "\"x\\r\", a character, read" "" (guard (fun () -> let n = C.read c b 0 1 in let w = at c in Printf.sprintf "%s, %s, then %s" (str (Bytes.sub_string b 0 n)) w (lex c)));
+  (* it goes on waiting when text mode is set again, and when read takes a part
+     of what stands before it *)
+  let rest what l f =
+    let c = channel l in
+    ignore (C.input_char c);
+    let first = f c in
+    line what "" (if first ^ all by_char c = translated (whole l) then "the text" else "NOT THE TEXT") in
+  rest "text mode set again" [ "a\r"; "\n" ] (fun c -> C.set_binary_mode c false; "a");
+  rest "read 1 of 2 before it" [ "abc\r"; "\n" ] (fun c -> ignore (C.read c b 0 1); "a" ^ Bytes.to_string b);
+  (* what a refused line gives back can fill the buffer to its end *)
+  let c = channel [ String.make 4000 'a'; String.make 200 'b' ^ "\r"; "!"; "\n" ] in
+  let r = match C.input_line c with _ -> "no refusal" | exception Unix.Unix_error _ -> "refused" in
+  let all = Bytes.create 4200 in C.input_buffer c all 0 4200;
+  line "a line of 4200, input_buffer, read" r (guard (fun () -> let n = C.read c b 0 1 in str (Bytes.sub_string b 0 n)));
+  let c = channel [ "a\r" ] in
+  ignore (C.input_char c);
+  let b = Buffer.create 10 in
+  C.LexerInput.lex_buffer c b;
+  line "\"a\\r\", a character, lex_buffer" "" (str (Buffer.contents b))

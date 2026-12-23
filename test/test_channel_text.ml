@@ -8,8 +8,9 @@
    the input_char / input_line path, and [read] then returns whatever
    fillbuf left in the buffer: squashed bytes after an input_char, raw
    bytes otherwise. Cases: a write; read and input_char on a lone "\r";
-   both on a "\r\n" that straddles the 4096-byte text fill (a final "\r"
-   waits for the next read; test_channel_text_cr); input_char then read. *)
+   both on a "\r\n" at 4095 and at 4096, where the first fill of 4097 bytes
+   ends (a final "\r" waits for the next read; test_channel_text_cr);
+   input_char then read. *)
 open Pin
 module C = Lm_channel
 
@@ -50,6 +51,8 @@ let () =
   raw_write (String.make 4095 'a' ^ "\r\n" ^ "tail\r\n");
   line "read 4095 a, \"\\r\\n\" at the fill boundary, \"tail\\r\\n\"" "" (summary (read_all (input ())));
   line "input_char 4095 a, \"\\r\\n\" at the fill boundary, \"tail\\r\\n\"" "" (summary (read_chars (input ())));
+  raw_write (String.make 4096 'a' ^ "\r\n" ^ "tail\r\n");
+  line "input_char 4096 a, \"\\r\\n\" at the end of the buffer, \"tail\\r\\n\"" "" (summary (read_chars (input ())));
   raw_write "x\r\ny\r\n";
   let ch = input () in
   let c = C.input_char ch in

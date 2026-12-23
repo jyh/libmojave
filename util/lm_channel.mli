@@ -116,7 +116,11 @@ val seek            : t -> int -> Unix.seek_command -> int
  *)
 val loc             : t -> loc
 
-(* Check if there is already input in the buffer *)
+(*
+ * Check if there is already input in the buffer. In text mode a "\r" at the
+ * end is not counted, nor by select: the input functions have to see first
+ * what follows. read gives it at once.
+ *)
 val poll          : t -> bool
 
 (*

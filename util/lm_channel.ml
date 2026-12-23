@@ -398,12 +398,6 @@ let descr channel =
     | None ->
          raise (Unix.Unix_error (Unix.EINVAL, "descr", ""))
 
-let set_binary_mode =
-   if Sys.os_type = "Win32" then
-      (fun info flag -> info.channel_binary <- flag)
-   else
-      (fun _ _ -> ())
-
 let set_io_functions info reader writer =
    info.read_fun <- reader;
    info.write_fun <- writer
@@ -586,6 +580,29 @@ let grow_input_buffer info =
    let new_buffer = Bytes.create (Stdlib.max (Bytes.length buffer * 2) 32) in
       Bytes.blit buffer 0 new_buffer 0 info.in_max;
       info.in_buffer <- new_buffer
+
+(*
+ * Put the '\r' that waits into the buffer, for a caller who does not ask
+ * whether a '\n' follows.
+ *)
+let release_cr info =
+   if info.in_cr then
+      begin
+         if info.in_max = Bytes.length info.in_buffer then
+            grow_input_buffer info;
+         Bytes.set info.in_buffer info.in_max '\r';
+         info.in_max <- succ info.in_max;
+         info.in_cr  <- false
+      end
+
+let set_binary_mode =
+   if Sys.os_type = "Win32" then
+      (fun info flag ->
+         info.channel_binary <- flag;
+         if flag then
+            release_cr info)
+   else
+      (fun _ _ -> ())
 
 let set_line info name line =
    shift_input_buffer info 0;
@@ -918,7 +935,13 @@ let poll info =
 let rec read_input info off room =
    let buf = info.in_buffer in
    let held = if info.in_cr then 1 else 0 in
-   let count = info.read_fun buf (off + held) (room - held) in
+   let count =
+      try info.read_fun buf (off + held) (room - held) with
+         e ->
+            (* a reader that has output to a file's channel has cleared it *)
+            info.in_cr <- held <> 0;
+            raise e
+   in
    let total = held + count in
       if held <> 0 then
          Bytes.set buf off '\r';
@@ -1104,23 +1127,16 @@ let input_entire_line info =
  * Read allows for partial reading.
  *)
 let read info s off len =
+   flush_output info;
+   if info.in_index = info.in_max && len > 0 then
+      release_cr info;
    let index = info.in_index in
-   let max = info.in_max in
-   let buf = info.in_buffer in
-   let reader = info.read_fun in
-   let avail = max - index in
-      flush_output info;
-      if avail = 0 && info.in_cr && len > 0 then
-         begin
-            Bytes.set s off '\r';
-            info.in_cr <- false;
-            1
-         end
-      else if avail = 0 then
-         reader s off len
+   let avail = info.in_max - index in
+      if avail = 0 then
+         info.read_fun s off len
       else
          let amount = min len avail in
-            Bytes.blit buf index s off amount;
+            Bytes.blit info.in_buffer index s off amount;
             info.in_index <- index + amount;
             amount
 
@@ -1501,6 +1517,7 @@ struct
     * Add any remaining buffered text to a buffer.
     *)
    let lex_buffer channel buf =
+      release_cr channel;
       let max = channel.in_max in
       let buffer = channel.in_buffer in
       let start = channel.in_index in
