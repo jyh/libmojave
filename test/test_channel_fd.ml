@@ -161,6 +161,36 @@ let () =
         (if g = k then "0 disagree" else Printf.sprintf "%d disagree (first: %s)" (k - g) (Hashtbl.find first name)))
     (List.rev !order)
 
+(* The location on a socket for both directions is where reading has reached,
+   and on the write end of a pipe where writing has. *)
+let () =
+  let at c = let _, l, ch, _, _ = Lm_location.dest_loc (C.loc c) in Printf.sprintf "%d:%d" l ch in
+  let a, b = Unix.socketpair Unix.PF_UNIX Unix.SOCK_STREAM 0 in
+  let c = C.create "socket" C.SocketChannel C.InOutChannel true (Some a) in
+  ignore (Unix.write_substring b "one\ntwo\nthree\n" 0 14);
+  let l1 = C.input_line c in
+  let p1 = at c in
+  C.output_string c "a\nb\nxy";
+  let p2 = at c in
+  C.flush c;
+  let p3 = at c in
+  let l2 = C.input_line c in
+  line "socket: read a line, output two and a part, flush, read a line" ""
+    (Printf.sprintf "%s at %s, %s, %s, %s at %s" l1 p1 p2 p3 l2 (at c));
+  C.close c; Unix.close b;
+  let r, w = Unix.pipe () in
+  let c = C.create "pipe" C.PipeChannel C.OutChannel true (Some w) in
+  C.output_string c "a\nb\nxy";
+  let p1 = at c in
+  C.flush c;
+  let p2 = at c in
+  C.output_string c "\n\nz";
+  let p3 = at c in
+  C.flush c;
+  line "pipe out: output two lines and a part, flush, two more and a part, flush" ""
+    (String.concat ", " [ p1; p2; p3; at c ]);
+  C.close c; Unix.close r
+
 (* Select over pipes. *)
 let () =
   let r1, w1 = Unix.pipe () and r2, w2 = Unix.pipe () in

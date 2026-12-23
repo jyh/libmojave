@@ -6,8 +6,12 @@
    random sequences for each kind, against a model: the input is a cursor on
    a text, the output a Buffer; loc is checked after each step, also while
    output waits in the buffer. The reader gives a random part of what is
-   asked. Last, input alone: the location in a text longer than the buffer
-   (4096 bytes), line by line. *)
+   asked. Then input alone: the location in a text longer than the buffer
+   (4096 bytes), line by line. Then a reader that has nothing for now (an end
+   of file, or EAGAIN) and data after it: a lexer must still know what stood
+   before, for its ^. Last, output alone: 200 random sequences for each kind,
+   location as the model; and output on a channel that is not for output
+   only, whose location is its input's. *)
 open Pin
 module C = Lm_channel
 
@@ -27,8 +31,8 @@ let sink () =
   let wire = Buffer.create 100 in
   wire, fun b o l -> Buffer.add_subbytes wire b o l; l
 
-let made kind read write =
-  let c = C.create "c" kind C.InOutChannel true None in
+let made ?(mode = C.InOutChannel) kind read write =
+  let c = C.create "c" kind mode true None in
   C.set_io_functions c read write; c
 
 let kinds = [ "of_fun", C.of_fun; "a pipe channel", made C.PipeChannel; "a socket channel", made C.SocketChannel;
@@ -95,3 +99,72 @@ let () =
   line "a file: the same" "" (wrong c);
   C.close c;
   Sys.remove name
+
+(* The parts one by one; "" is an end of file, "!" a refusal. *)
+let parts l =
+  let l = ref l in
+  fun b o _ -> match !l with
+    | [] -> 0
+    | "!" :: t -> l := t; raise (Unix.Unix_error (Unix.EAGAIN, "read", ""))
+    | s :: t -> l := t; Bytes.blit_string s 0 b o (String.length s); String.length s
+
+module Action = struct
+  type action = string
+  let pp_print_action out s = Lm_printf.pp_print_string out s
+  let hash = Hashtbl.hash
+  let compare = compare
+  let choose = min
+end
+module L = Lm_lexer.MakeLexer (C.LexerInput) (Action)
+
+let lexer =
+  List.fold_left (fun l (name, r) -> snd (L.add_clause l name r)) L.empty
+    [ "comment", "^#.*"; "hash", "#"; "word", "[a-z]+" ]
+
+let () =
+  List.iter (fun (name, l) ->
+    let c = C.of_fun (parts l) (fun _ _ l -> l) in
+    let rec eat () = match C.input_char c with
+      | _ -> eat ()
+      | exception End_of_file -> "end"
+      | exception Unix.Unix_error (Unix.EAGAIN, _, _) -> "EAGAIN" in
+    let stop = eat () in
+    let l, ch = where c in
+    let token = guard (fun () -> let name, _, s, _ = L.lex lexer c in name ^ " " ^ str s) in
+    line name "" (Printf.sprintf "%s at %d:%d, then %s" stop l ch token))
+    [ "a line, an end, #two", [ "x = 1 "; ""; "#two\n" ];
+      "a line, EAGAIN, #two", [ "x = 1 "; "!"; "#two\n" ];
+      "a line and its newline, EAGAIN, #two", [ "x = 1\n"; "!"; "#two\n" ];
+      "nothing, EAGAIN, #two", [ "!"; "#two\n" ] ]
+
+let run_out make =
+  let good = ref true and sent = Buffer.create 100 in
+  let wire = Buffer.create 100 in
+  let write b o l = let n = if l > 1 then 1 + pick l else l in Buffer.add_subbytes wire b o n; n in
+  let c = make (fun _ _ _ -> 0) write in
+  for _ = 1 to 30 do
+    (match pick 4 with
+     | 0 -> C.output_char c '\n'; Buffer.add_char sent '\n'
+     | 1 -> C.flush c; if Buffer.contents wire <> Buffer.contents sent then good := false
+     | _ -> let s = text (pick 900) in C.output_string c s; Buffer.add_string sent s);
+    let s = Buffer.contents sent in
+    let start = match String.rindex_opt s '\n' with Some i -> i + 1 | None -> 0 in
+    if where c <> (List.length (String.split_on_char '\n' s), String.length s - start) then good := false
+  done;
+  !good
+
+let () =
+  List.iter (fun (name, kind) ->
+    let ok = ref 0 in
+    for _ = 1 to 200 do if run_out (made ~mode:C.OutChannel kind) then incr ok done;
+    line (name ^ " for output only: 200 random sequences, location as the model") "" (string_of_bool (!ok = 200)))
+    [ "a file channel", C.FileChannel; "a pipe channel", C.PipeChannel; "a socket channel", C.SocketChannel ];
+  List.iter (fun (name, make) ->
+    let c = make (source "one\ntwo\n" false) (fun _ _ l -> l) in
+    let at what = let l, ch = where c in Printf.sprintf "%s %d:%d" what l ch in
+    let a = C.output_string c "a\nb\nxy"; at "buffered" in
+    let b = C.flush c; at "flushed" in
+    let d = ignore (C.input_line c); C.output_string c "\n\n\n"; at "a line read, more buffered" in
+    let e = C.flush c; at "flushed" in
+    line (name ^ ": output does not move the location") "" (String.concat ", " [ a; b; d; e ]))
+    (kinds @ [ "a socket channel for input", made ~mode:C.InChannel C.SocketChannel ])

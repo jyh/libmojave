@@ -9,3 +9,15 @@ a file channel with no descriptor: 200 random sequences, data and location as th
 of_fun: the location after each of 2000 lines  = right after each
 of_string: the same  = right after each
 a file: the same  = right after each
+a line, an end, #two  = end at 1:6, then comment "#two\n"
+a line, EAGAIN, #two  = EAGAIN at 1:6, then comment "#two\n"
+a line and its newline, EAGAIN, #two  = EAGAIN at 2:0, then comment "#two\n"
+nothing, EAGAIN, #two  = EAGAIN at 1:0, then comment "#two\n"
+a file channel for output only: 200 random sequences, location as the model  = true
+a pipe channel for output only: 200 random sequences, location as the model  = false
+a socket channel for output only: 200 random sequences, location as the model  = false
+of_fun: output does not move the location  = buffered 1:0, flushed 1:0, a line read, more buffered 2:0, flushed 2:0
+a pipe channel: output does not move the location  = buffered 1:0, flushed 1:0, a line read, more buffered 2:0, flushed 2:0
+a socket channel: output does not move the location  = buffered 1:0, flushed 1:0, a line read, more buffered 2:0, flushed 2:0
+a file channel with no descriptor: output does not move the location  = buffered 1:0, flushed 1:0, a line read, more buffered 2:0, flushed 2:0
+a socket channel for input: output does not move the location  = buffered 3:2, flushed 1:0, a line read, more buffered 4:0, flushed 5:0
