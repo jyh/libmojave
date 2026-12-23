@@ -740,6 +740,7 @@ let start_output_thread info =
                         info.write_failed <- true;
                         finish ()
                    | exception exn ->
+                        info.write_failed <- true;
                         finish ();
                         raise exn)
          with
@@ -754,20 +755,25 @@ let start_output_threads wfd_pipe =
    List.iter start_output_thread wfd_pipe
 
 (*
- * Flush and close the channel.
+ * Flush and close the channel. The descriptor is closed whatever the flush
+ * does.
  *)
 let close info =
-   flush_input info;
-   let () =
-      try flush_output info with
-         Unix.Unix_error _ ->
-            ()
-   in
+   let close_descr () =
       match info.channel_fd with
          Some fd ->
             Unix.close fd
        | None ->
             ()
+   in
+      flush_input info;
+      match flush_output info with
+         ()
+       | exception Unix.Unix_error _ ->
+            close_descr ()
+       | exception exn ->
+            close_descr ();
+            raise exn
 
 (*
  * A channel with no output buffer (an input-only string channel) hands its

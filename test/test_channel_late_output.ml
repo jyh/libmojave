@@ -171,3 +171,18 @@ let () =
   List.iter (C.output_string c) parts;
   line "create_string, 6 outputs of 3000 bytes" ""
     (Printf.sprintf "all of it: %b" (C.to_string c = String.concat "" parts))
+
+(* close when the flush raises: the descriptor is closed in each case; a
+   Unix_error is ignored and any other exception is raised. *)
+let () =
+  List.iter (fun (what, exn) ->
+    let name = Filename.temp_file "late" ".out" in
+    let fd = Unix.openfile name [ Unix.O_WRONLY ] 0o600 in
+    let c = C.create name C.FileChannel C.OutChannel true (Some fd) in
+    C.set_io_functions c (fun _ _ _ -> 0) (fun _ _ _ -> raise exn);
+    C.output_string c "abc";
+    let r = guard (fun () -> C.close c; "()") in
+    let closed = match Unix.fstat fd with _ -> Unix.close fd; false | exception Unix.Unix_error _ -> true in
+    line ("close, the writer raises " ^ what) "" (Printf.sprintf "%s; the descriptor is closed: %b" r closed);
+    Sys.remove name)
+    [ "a Unix_error", refused; "Failure", Failure "no room" ]

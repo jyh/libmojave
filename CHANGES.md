@@ -35,8 +35,14 @@
   caller that tried again sent that part twice, and one that did not lost the
   rest. An output of up to 4096 bytes (the buffer) is now taken whole or not
   at all (`test/test_channel_late_output.ml`); of a longer one a part may
-  still be taken, and `lm_channel.mli` says so. It also says that `close`
-  ignores an error of its flush.
+  still be taken, and `lm_channel.mli` says so.
+- When the writer of a channel raised an exception other than `Unix_error`,
+  `Lm_channel.close` left the descriptor open, and with system threads a
+  `select` with no limit on a pipe channel did not return (on Unix, only for a
+  channel that was created without a descriptor). `close` now closes the
+  descriptor and raises the exception, and the channel counts as ready, so
+  that the next flush raises it (`test/test_channel_late_output.ml`,
+  `test/test_channel_writer_raises.ml`).
 - On Windows, `Lm_channel.set_binary_mode` spoiled the output of a channel
   that was created in the other mode. After a switch to text, `"a\nb"` was
   written with bytes overwritten, and more than 2,048 bytes failed an
