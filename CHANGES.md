@@ -23,6 +23,13 @@
   was cut short without an error when a writer from `set_io_functions` took
   only a part of it. The writer is now called again for the rest.
   `test/test_channel_of_string.ml` pins it.
+- An output that wrote nothing dropped the input that was buffered and not
+  read yet: any output to a channel of `Lm_channel.of_string`, which refuses
+  it, and `output_string c ""` or a `write` of 0 bytes on a file channel. The
+  next read met the end of the string, or skipped up to a buffer of the file.
+  The input is now kept (`test/test_channel_of_string.ml`,
+  `test/test_channel_fd.ml`). An output of at least one byte to a file still
+  discards it, since a file has one position.
 - On Windows, `Lm_channel.set_binary_mode` spoiled the output of a channel
   that was created in the other mode. After a switch to text, `"a\nb"` was
   written with bytes overwritten, and more than 2,048 bytes failed an
