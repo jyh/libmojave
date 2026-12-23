@@ -67,7 +67,7 @@ bug is listed in [`CHANGES.md`](./CHANGES.md), with the defects fixed so far.
 | `test_big_int.ml` | model | `Lm_big_int`, `Lm_num` |
 | `test_bitmatrix.ml` | model | `Lm_bitmatrix` |
 | `test_channel.ml` | pin | `Lm_channel` |
-| `test_channel_fd.ml` | model | `Lm_channel` |
+| `test_channel_fd.ml` | model | `Lm_channel`, `Lm_location` |
 | `test_channel_fork.ml` | pin | `Lm_channel` |
 | `test_channel_late_output.ml` | model | `Lm_channel`, `Lm_location` |
 | `test_channel_lex_text.ml` | pin | `Lm_channel`, `Lm_lexer`, `Lm_printf` |
@@ -80,6 +80,7 @@ bug is listed in [`CHANGES.md`](./CHANGES.md), with the defects fixed so far.
 | `test_channel_set_mode.ml` | model | `Lm_channel` |
 | `test_channel_text.ml` | pin | `Lm_channel` |
 | `test_channel_text_write.ml` | pin | `Lm_channel` |
+| `test_channel_two_streams.ml` | model | `Lm_channel`, `Lm_lexer`, `Lm_location`, `Lm_printf` |
 | `test_channel_writer_raises.ml` | pin | `Lm_channel` |
 | `test_command_util.ml` | pin | `Lm_command_util` |
 | `test_config.ml` | pin | `Lm_config` |
@@ -125,6 +126,7 @@ bug is listed in [`CHANGES.md`](./CHANGES.md), with the defects fixed so far.
 | `test_lexer_args.ml` | pin | `Lm_channel`, `Lm_lexer`, `Lm_printf` |
 | `test_lexer_charset.ml` | model | `Lm_channel`, `Lm_lexer`, `Lm_printf` |
 | `test_lexer_eof.ml` | model | `Lm_channel`, `Lm_lexer`, `Lm_printf` |
+| `test_lexer_loc.ml` | model | `Lm_channel`, `Lm_lexer`, `Lm_location`, `Lm_printf` |
 | `test_lexer_model.ml` | model | `Lm_channel`, `Lm_lexer`, `Lm_printf` |
 | `test_lexer_search.ml` | model | `Lm_channel`, `Lm_lexer`, `Lm_printf` |
 | `test_linear_set.ml` | model | `Lm_array_linear_set`, `Lm_array_util`, `Lm_linear_set_sig`, `Lm_splay_linear_set` |
@@ -202,7 +204,7 @@ bug is listed in [`CHANGES.md`](./CHANGES.md), with the defects fixed so far.
 | `test_uname.ml` | pin | `Lm_uname` |
 | `test_unix_util_rest.ml` | pin | `Lm_unix_util` |
 
-142 test files: 60 model checks, 82 pins.
+144 test files: 62 model checks, 82 pins.
 <!-- end test table -->
 
 Known gaps:
