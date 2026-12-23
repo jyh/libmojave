@@ -4,3 +4,6 @@ output_string "xy"  = EXN Unix.Unix_error(Unix.EBADF, "Lm_channel.write", "strin
 output_char then flush  = EXN Unix.Unix_error(Unix.EBADF, "Lm_channel.write", "string input channel")
 write 2 bytes  = EXN Unix.Unix_error(Unix.EBADF, "Lm_channel.write", "string input channel")
 input_line (reading is unaffected)  = "abc"
+a writer that takes 3 bytes, output_string "abcdefgh"  = "abcdefgh" returned
+a writer that takes 3 bytes, output_buffer, 5 bytes from the 2nd  = "bcdef" returned
+a writer that takes 3 bytes, output_char  = "x" returned
