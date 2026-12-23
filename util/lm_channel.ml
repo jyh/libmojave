@@ -570,6 +570,15 @@ let set_line info name line =
    info.channel_file <- Lm_symbol.add name
 
 (*
+ * A channel for both directions is two streams if it is a pipe or a socket,
+ * or if it has functions and no descriptor: output has no effect on the
+ * input, and the location is where reading has reached. A file with a
+ * descriptor has one position for both.
+ *)
+let two_streams info =
+   info.channel_mode = InOutChannel && (info.channel_kind <> FileChannel || info.channel_fd = None)
+
+(*
  * The write buffer has been written: drop its data from the output buffer.
  * Keep the data that was added after the write buffer was made (the write
  * may have stopped part of the way, or be the work of an output thread).
@@ -579,7 +588,7 @@ let set_line info name line =
 let release_output_buffer info =
    let written = info.write_out in
    let rest = info.out_max - written in
-   if info.channel_kind = FileChannel then
+   if info.channel_kind = FileChannel && not (two_streams info) then
       begin
          let line, char = line_of_index info info.out_buffer written in
             info.start_line   <- line;
@@ -625,12 +634,14 @@ let to_string info =
 (*
  * Flush the input.
  * When output is started, the remaining input is discarded: a file has one
- * position. A channel with no output buffer (an input-only string channel)
- * has no output position, so it keeps its input.
+ * position. A channel of two streams keeps its input, and so does one with no
+ * output buffer (an input-only string channel).
  * Update the current position and line number information.
  *)
 let flush_input info =
-   if info.channel_kind = FileChannel && info.in_max <> 0 && Bytes.length info.out_buffer <> 0 then
+   if info.channel_kind = FileChannel && info.in_max <> 0
+      && Bytes.length info.out_buffer <> 0 && not (two_streams info)
+   then
       reset_input_buffer info
 
 (*
@@ -809,6 +820,13 @@ let output_byte info c =
    output_char info (Char.chr c)
 
 (*
+ * Refuse a range outside the string before anything is done to the channel.
+ *)
+let check_range name length off len =
+   if off < 0 || len < 0 || off > length - len then
+      invalid_arg name
+
+(*
  * Write a substring. If it fits in the buffer, but not in the room that is
  * left, flush before any of it is taken: if the flush raises, the caller can
  * output the same again.
@@ -819,6 +837,7 @@ let rec output_buffer info buf off len =
    let avail = Bytes.length buffer - max in
       if len <> 0 then
          begin
+            check_range "Lm_channel.output_buffer" (String.length buf) off len;
             flush_input info;
             if Bytes.length buffer = 0 then
                write_unbuffered info (Bytes.of_string (String.sub buf off len)) 0 len
@@ -852,7 +871,10 @@ let write info buf off len =
    else
       begin
          if len <> 0 then
-            flush_input info;
+            begin
+               check_range "Lm_channel.write" (Bytes.length buf) off len;
+               flush_input info
+            end;
          flush_output info;
          info.write_fun buf off len
       end
@@ -866,9 +888,11 @@ let poll info =
       index <> max
 
 (*
- * Get data when the buffer is empty.
+ * Get data when the buffer is empty. The location moves past what was in it.
  *)
 let fillbuf info =
+   if info.in_max <> 0 then
+      reset_input_buffer info;
    let binary = info.channel_binary in
    let buf = info.in_buffer in
    let reader = info.read_fun in
@@ -1034,7 +1058,7 @@ let loc info =
    let out_buffer = info.out_buffer in
    let file = info.channel_file in
    let line, char =
-      if out_max <> 0 then
+      if out_max <> 0 && not (two_streams info) then
          line_of_index info out_buffer out_max
       else
          line_of_index info in_buffer in_index

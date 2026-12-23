@@ -101,6 +101,13 @@ val set_io_functions : t ->
 (* Positioning *)
 val tell            : t -> int
 val seek            : t -> int -> Unix.seek_command -> int
+
+(*
+ * The line and character that the input functions have reached, or the
+ * output functions on a channel for output only. On a channel for both it is
+ * the input's, except on a file with a descriptor, which has one position.
+ * What read takes straight from the descriptor is not counted.
+ *)
 val loc             : t -> loc
 
 (* Check if there is already input in the buffer *)

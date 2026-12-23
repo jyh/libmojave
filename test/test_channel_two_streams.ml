@@ -6,7 +6,8 @@
    random sequences for each kind, against a model: the input is a cursor on
    a text, the output a Buffer; loc is checked after each step, also while
    output waits in the buffer. The reader gives a random part of what is
-   asked. *)
+   asked. Last, input alone: the location in a text longer than the buffer
+   (4096 bytes), line by line. *)
 open Pin
 module C = Lm_channel
 
@@ -74,3 +75,23 @@ let () =
     for _ = 1 to 200 do if (try run make with End_of_file | Not_found | Invalid_argument _ -> false) then incr ok done;
     line (name ^ ": 200 random sequences, data and location as the model") "" (string_of_bool (!ok = 200)))
     kinds
+
+let () =
+  let t = String.concat "" (List.init 2000 (fun i -> Printf.sprintf "line %d\n" (i + 1))) in
+  let wrong c =
+    let bad = ref [] in
+    for i = 1 to 2000 do
+      ignore (C.input_line c);
+      if where c <> (i + 1, 0) then bad := i :: !bad
+    done;
+    match List.rev !bad with
+    | [] -> "right after each"
+    | i :: _ as l -> Printf.sprintf "wrong after %d of them, first after line %d" (List.length l) i in
+  line "of_fun: the location after each of 2000 lines" "" (wrong (C.of_fun (source t false) (fun _ _ l -> l)));
+  line "of_string: the same" "" (wrong (C.of_string t));
+  let name = Filename.temp_file "two" ".txt" in
+  Out_channel.with_open_bin name (fun oc -> output_string oc t);
+  let c = C.create name C.FileChannel C.InChannel true (Some (Unix.openfile name [ Unix.O_RDONLY ] 0)) in
+  line "a file: the same" "" (wrong c);
+  C.close c;
+  Sys.remove name

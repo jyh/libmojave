@@ -1,8 +1,11 @@
-of_fun: answer each line that is read  = "<one>"
-of_fun: 200 random sequences, data and location as the model  = false
+of_fun: answer each line that is read  = "<one><two><three>"
+of_fun: 200 random sequences, data and location as the model  = true
 a pipe channel: answer each line that is read  = "<one><two><three>"
-a pipe channel: 200 random sequences, data and location as the model  = false
+a pipe channel: 200 random sequences, data and location as the model  = true
 a socket channel: answer each line that is read  = "<one><two><three>"
-a socket channel: 200 random sequences, data and location as the model  = false
-a file channel with no descriptor: answer each line that is read  = "<one>"
-a file channel with no descriptor: 200 random sequences, data and location as the model  = false
+a socket channel: 200 random sequences, data and location as the model  = true
+a file channel with no descriptor: answer each line that is read  = "<one><two><three>"
+a file channel with no descriptor: 200 random sequences, data and location as the model  = true
+of_fun: the location after each of 2000 lines  = right after each
+of_string: the same  = right after each
+a file: the same  = right after each
