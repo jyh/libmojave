@@ -449,3 +449,8 @@
  (modules test_channel_partial_write)
  (enabled_if (<> %{os_type} Win32))
  (libraries libmojave pin unix))
+
+(test
+ (name test_channel_set_mode)
+ (modules test_channel_set_mode)
+ (libraries libmojave pin unix))

@@ -77,6 +77,7 @@ bug is listed in [`CHANGES.md`](./CHANGES.md), with the defects fixed so far.
 | `test_channel_pipe.ml` | pin | `Lm_channel`, `Lm_thread_pool` |
 | `test_channel_rest.ml` | model | `Lm_channel`, `Lm_location` |
 | `test_channel_select.ml` | pin | `Lm_channel` |
+| `test_channel_set_mode.ml` | model | `Lm_channel` |
 | `test_channel_text.ml` | pin | `Lm_channel` |
 | `test_channel_text_write.ml` | pin | `Lm_channel` |
 | `test_command_util.ml` | pin | `Lm_command_util` |
@@ -200,7 +201,7 @@ bug is listed in [`CHANGES.md`](./CHANGES.md), with the defects fixed so far.
 | `test_uname.ml` | pin | `Lm_uname` |
 | `test_unix_util_rest.ml` | pin | `Lm_unix_util` |
 
-140 test files: 59 model checks, 81 pins.
+141 test files: 60 model checks, 81 pins.
 <!-- end test table -->
 
 Known gaps:
