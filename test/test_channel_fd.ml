@@ -8,6 +8,9 @@
      text; then read back through a file channel by a random sequence of
      input_char, input_line, input_entire_line, read, input_buffer, seek
      and tell, step by step against a cursor on the text.
+   - file, read and write: an output of nothing, after one character was
+     read, leaves the rest of the input; the next output is another thing
+     (a file has one position, and output discards the buffered input).
    - pipe: 60 texts written through a pipe channel and read back through
      another, the same way (no seek on a pipe); a text fits the pipe's buffer.
    - select: over pipes, against what each case must give.
@@ -122,6 +125,16 @@ let () =
     read_text ~seekable:true "file in" ch t;
     C.close ch
   done;
+  let read_after what output =
+    Out_channel.with_open_bin tmp (fun oc -> output_string oc "abc\n");
+    let ch = C.create tmp C.FileChannel C.InOutChannel true (Some (Unix.openfile tmp [ Unix.O_RDWR ] 0)) in
+    ignore (C.input_char ch);
+    output ch;
+    line ("file, read one character, then " ^ what ^ ", then the rest") "" (guard (fun () -> str (C.input_line ch)));
+    C.close ch in
+  read_after "output_string \"\"" (fun ch -> C.output_string ch "");
+  read_after "output_buffer of 0 bytes" (fun ch -> C.output_buffer ch "xyz" 1 0);
+  read_after "write of 0 bytes" (fun ch -> ignore (C.write ch (Bytes.of_string "xyz") 1 0));
   Sys.remove tmp
 
 let () =

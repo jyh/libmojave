@@ -1,3 +1,6 @@
+file, read one character, then output_string "", then the rest  = EXN End_of_file
+file, read one character, then output_buffer of 0 bytes, then the rest  = EXN End_of_file
+file, read one character, then write of 0 bytes, then the rest  = EXN End_of_file
 file out: tell = bytes written 1895 cases = 0 disagree
 file out: write takes every byte 357 cases = 0 disagree
 file out: the file holds the text 120 cases = 0 disagree
