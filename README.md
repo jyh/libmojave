@@ -228,10 +228,10 @@ Known gaps:
 
 ## Authors
 
-The file headers name nine people: Jason Hickey, Aleksey Nogin, Nathaniel
-Gray, Adam Granicz, Justin David Smith, Geoffrey Irving, Michael Maire, Yegor
-Bryukhov and Mark Hayden. The history before 2018 has commits under other
-logins too.
+The headers of the library's own files name nine people: Jason Hickey, Aleksey
+Nogin, Nathaniel Gray, Adam Granicz, Justin David Smith, Geoffrey Irving,
+Michael Maire, Yegor Bryukhov and Mark Hayden. The history before 2018 has
+commits under other logins too.
 
 The copyright lines name the PRL Group and the MetaPRL Group, at Cornell and
 Caltech; the Mojave Group, at Caltech; Cornell University; HRL Laboratories;
