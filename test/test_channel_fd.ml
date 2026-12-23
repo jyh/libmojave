@@ -135,6 +135,7 @@ let () =
   read_after "output_string \"\"" (fun ch -> C.output_string ch "");
   read_after "output_buffer of 0 bytes" (fun ch -> C.output_buffer ch "xyz" 1 0);
   read_after "write of 0 bytes" (fun ch -> ignore (C.write ch (Bytes.of_string "xyz") 1 0));
+  read_after "output_string \"X\"" (fun ch -> C.output_string ch "X");
   Sys.remove tmp
 
 let () =

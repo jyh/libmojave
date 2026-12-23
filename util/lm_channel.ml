@@ -624,11 +624,13 @@ let to_string info =
 
 (*
  * Flush the input.
- * When output is started, the remaining input is discarded.
+ * When output is started, the remaining input is discarded: a file has one
+ * position. A channel with no output buffer (an input-only string channel)
+ * has no output position, so it keeps its input.
  * Update the current position and line number information.
  *)
 let flush_input info =
-   if info.channel_kind = FileChannel && info.in_max <> 0 then
+   if info.channel_kind = FileChannel && info.in_max <> 0 && Bytes.length info.out_buffer <> 0 then
       reset_input_buffer info
 
 (*
@@ -807,20 +809,22 @@ let rec output_buffer info buf off len =
    let max = info.out_max in
    let buffer = info.out_buffer in
    let avail = Bytes.length buffer - max in
-      flush_input info;
       if len <> 0 then
-         if Bytes.length buffer = 0 then
-            write_unbuffered info (Bytes.of_string (String.sub buf off len)) 0 len
-         else if avail = 0 then
-            begin
-               flush_output info;
-               output_buffer info buf off len
-            end
-         else
-            let amount = min avail len in
-               String.blit buf off buffer max amount;
-               info.out_max <- max + amount;
-               output_buffer info buf (off + amount) (len - amount)
+         begin
+            flush_input info;
+            if Bytes.length buffer = 0 then
+               write_unbuffered info (Bytes.of_string (String.sub buf off len)) 0 len
+            else if avail = 0 then
+               begin
+                  flush_output info;
+                  output_buffer info buf off len
+               end
+            else
+               let amount = min avail len in
+                  String.blit buf off buffer max amount;
+                  info.out_max <- max + amount;
+                  output_buffer info buf (off + amount) (len - amount)
+         end
 
 let output_string info buf =
    output_buffer info buf 0 (String.length buf)
@@ -839,7 +843,8 @@ let write info buf off len =
       end
    else
       begin
-         flush_input info;
+         if len <> 0 then
+            flush_input info;
          flush_output info;
          info.write_fun buf off len
       end
