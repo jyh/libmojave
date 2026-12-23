@@ -130,7 +130,8 @@ val write         : t -> bytes -> int -> int -> int
 (*
  * Select. A negative timeout waits with no limit. On Windows a pipe is
  * polled every 50 ms, and a pipe writer that still holds buffered output
- * is flushed by an output thread; in a build without threads (the
+ * is flushed by an output thread; if that write fails, the writer is ready
+ * and its next flush raises the error. In a build without threads (the
  * default profile) that thread cannot start, so select on such a writer
  * raises Invalid_argument "Lm_thread_pool_null.create: threads are not
  * enabled". Flush the channel before selecting on it there. Measured on

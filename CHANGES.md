@@ -9,9 +9,14 @@
   thread to write it, but waited without releasing the lock of
   `Lm_thread_pool`, so the thread could not run: a `select` with a timeout
   used all of it and returned nothing, and one with no limit never returned.
-  `select` now releases that lock while it waits for such a thread, as reads
-  and writes do. Every other `select` waits as before.
+  `select` now releases that lock while any such thread is at work, its own
+  or one that an earlier `select` left behind. With no such thread it waits
+  as before, and so does a caller that does not hold the lock.
   `test/test_channel_pipe.ml` pins it.
+- There, a `select` for writing with no limit never returned either when the
+  reader of the pipe was gone: the thread's error was dropped and the write
+  tried again every 50 ms. The channel now counts as ready, and the next
+  flush raises the error.
 - `Lm_channel` lost output that was added while an earlier write was
   pending. When a flush stopped part of the way (the descriptor does not
   block and gave `EAGAIN`, or the writer of `of_fun` raised), or `select`
