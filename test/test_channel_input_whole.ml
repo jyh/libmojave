@@ -51,6 +51,40 @@ let () =
     line name "" (String.concat ", " (List.init 9 (fun _ -> try_ ()))))
     [ "input_line", C.input_line; "input_entire_line", C.input_entire_line; "input_buffer of 5", block 5 ]
 
+let () =
+  let c = C.of_fun (parts [ "one"; "two" ]) (fun _ _ l -> l) in
+  let b = Bytes.make 5 '.' in
+  line "input_buffer of 5 at 1 in 5" "" (guard (fun () -> C.input_buffer c b 1 5; "()"));
+  line "then" (str (Bytes.to_string b)) (guard (fun () -> str (block 6 c)))
+
+(* A reader that outputs to its own channel, whose writer refuses once: the
+   refusal comes when there is input in the buffer, in the middle of a line. *)
+let () =
+  List.iter (fun (name, f) ->
+    let said = Buffer.create 10 and refusing = ref true in
+    let c = ref (C.of_string "") in
+    let read = parts [ "on"; "e\ntwo\n" ] in
+    let first = ref true in
+    c := C.of_fun
+      (fun b o l -> if !first then first := false else C.output_string !c "?"; read b o l)
+      (fun b o l -> if !refusing then (refusing := false; refuse ()) else (Buffer.add_subbytes said b o l; l));
+    let try_ () = match f !c with s -> str s | exception Unix.Unix_error (Unix.EAGAIN, _, _) -> "EAGAIN" in
+    let a = try_ () in let b = try_ () in let d = try_ () in
+    line ("a reader that outputs, " ^ name) "" (String.concat ", " [ a; b; d; "said " ^ str (Buffer.contents said) ]))
+    [ "input_line", C.input_line; "input_buffer of 4", block 4 ]
+
+(* A file has one position: input after output starts where the output ended. *)
+let () =
+  let name = Filename.temp_file "whole" ".txt" in
+  let c = C.create name C.FileChannel C.InOutChannel true (Some (Unix.openfile name [ Unix.O_RDWR ] 0)) in
+  C.set_io_functions c (parts [ "on"; "!"; "e\n" ]) (fun _ _ l -> l);
+  let at () = let _, l, ch, _, _ = Lm_location.dest_loc (C.loc c) in Printf.sprintf " at %d:%d" l ch in
+  C.output_string c "a\nbcd";
+  let try_ () = match C.input_line c with s -> str s | exception Unix.Unix_error (Unix.EAGAIN, _, _) -> "EAGAIN" in
+  let a = at () in let b = try_ () in let b = b ^ at () in let d = try_ () in
+  line "a file, two lines written, input_line" "" (String.concat ", " [ a; b; d ^ at () ]);
+  C.close c; Sys.remove name
+
 let source s =
   let off = ref 0 in
   fun b o l ->

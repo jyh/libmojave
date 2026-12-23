@@ -52,6 +52,11 @@
   buffer, and then matched nothing or met an `EAGAIN`, the next lexer took the
   middle of a line for its beginning: `^` matched there
   (`test/test_lexer_loc.ml`).
+- `Lm_channel.input_line`, `input_entire_line` and `input_buffer` lost what
+  they had taken when the reader raised before there was enough: with a
+  descriptor that does not block, a line that came in two parts was read
+  without its first part. It now stays in the channel, and the call can be
+  tried again (`test/test_channel_input_whole.ml`).
 - `Lm_channel.output_string` and `output_buffer` could take a part of the
   string and then raise, when the buffer filled and its flush was refused. A
   caller that tried again sent that part twice, and one that did not lost the
