@@ -950,10 +950,8 @@ let fillbuf info =
       if count = 0 then
          raise End_of_file;
       if info.in_max = max then
-         begin
-            info.in_index <- max;
-            info.in_max   <- max + count
-         end
+         (* in_index is max already *)
+         info.in_max <- max + count
       else
          begin
             (* The reader has output to a file's channel, which discards the

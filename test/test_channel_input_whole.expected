@@ -11,5 +11,6 @@ a reader that outputs after "a", input_char, then a lexer EAGAIN = in the line "
 a reader that outputs after "a", input_line, then a lexer EAGAIN = in the line "b"
 a reader that outputs after "a", input_buffer of 2, then a lexer EAGAIN = in the line "b"
 a file, two lines written, input_line  =  at 2:3, EAGAIN at 2:3, "one" at 3:0
+a long text, input_char 100000 = at most 4096 asked for
 100 random texts  = 100 as the model
 more than 1000 refusals  = true

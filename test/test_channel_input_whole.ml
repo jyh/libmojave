@@ -175,5 +175,12 @@ let () =
     let r = guard run in
     Hashtbl.replace h r (1 + try Hashtbl.find h r with Not_found -> 0)
   done;
+  (* The buffer does not grow with the text: the reader is asked for no more
+     than the buffer holds. *)
+  let left = ref 100_000 and most = ref 0 in
+  let c = C.of_fun (fun b o l -> most := max !most l; let n = min l !left in Bytes.fill b o n 'a'; left := !left - n; n) (fun _ _ l -> l) in
+  let n = ref 0 in
+  (try while true do ignore (C.input_char c); incr n done with End_of_file -> ());
+  line "a long text, input_char" (string_of_int !n) (Printf.sprintf "at most %d asked for" !most);
   line "100 random texts" "" (String.concat ", " (List.sort compare (Hashtbl.fold (fun r n l -> Printf.sprintf "%d %s" n r :: l) h [])));
   line "more than 1000 refusals" "" (string_of_bool (!refusals > 1000))
