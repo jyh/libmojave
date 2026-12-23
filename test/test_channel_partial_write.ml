@@ -63,6 +63,16 @@ let child () =
   line "write the same in as many calls as it takes" ""
     (Printf.sprintf "each returned what the file got: %b; the pieces are the output: %b"
        (List.for_all fst pieces) (String.concat "" (List.map snd pieces) = all));
+  C.close c;
+  (* the file stays full: the error comes with the next write, under Unix.write's name *)
+  let _, c = file () in
+  let n = C.write c (Bytes.of_string all) 0 (String.length all) in
+  line "write 3000 bytes, then write again to the full file" ""
+    (Printf.sprintf "a part: %b, then %s" (n > 0 && n < String.length all)
+       (match C.write c (Bytes.of_string all) n (String.length all - n) with
+        | n -> string_of_int n
+        | exception Unix.Unix_error (Unix.EFBIG, name, _) -> "EFBIG from " ^ name
+        | exception e -> Printexc.to_string e));
   C.close c
 
 let () =

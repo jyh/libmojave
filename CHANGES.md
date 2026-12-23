@@ -28,8 +28,34 @@
   it, and `output_string c ""` or a `write` of 0 bytes on a file channel. The
   next read met the end of the string, or skipped up to a buffer of the file.
   The input is now kept (`test/test_channel_of_string.ml`,
-  `test/test_channel_fd.ml`). An output of at least one byte to a file still
+  `test/test_channel_fd.ml`), also when `output_buffer` or `write` refuses a
+  range outside its string. An output of at least one byte to a file still
   discards it, since a file has one position.
+- Output to a channel of `Lm_channel.of_fun` discarded the input that was read
+  ahead, though its reader and writer share no position: a program that
+  answered each line it read lost the lines that had come with it. The input
+  is now kept (`test/test_channel_two_streams.ml`).
+- `Lm_channel.loc` was wrong once the input functions had read more than one
+  buffer (4096 bytes): after line 500 of a file it said line 34. It was wrong
+  too on a pipe or socket channel: for both directions, after a `loc` while
+  output was buffered, and for output only, once the output was flushed. The
+  lexer keeps its own count and was right. `loc` is now the input's location
+  on every channel that is not for output only, except a file with a
+  descriptor, so a channel of `of_fun` that is only written to stays at line 1
+  (`test/test_channel_two_streams.ml`, `test/test_channel_fd.ml`).
+- `Lm_channel.output_string` and `output_buffer` could take a part of the
+  string and then raise, when the buffer filled and its flush was refused. A
+  caller that tried again sent that part twice, and one that did not lost the
+  rest. An output of up to 4096 bytes (the buffer) is now taken whole or not
+  at all (`test/test_channel_late_output.ml`); of a longer one a part may
+  still be taken, and `lm_channel.mli` says so.
+- When the writer of a channel raised an exception other than `Unix_error`,
+  `Lm_channel.close` left the descriptor open, and with system threads a
+  `select` with no limit on a pipe channel did not return (on Unix, only for a
+  channel that was created without a descriptor). `close` now closes the
+  descriptor and raises the exception, and the channel counts as ready, so
+  that the next flush raises it (`test/test_channel_late_output.ml`,
+  `test/test_channel_writer_raises.ml`).
 - On Windows, `Lm_channel.set_binary_mode` spoiled the output of a channel
   that was created in the other mode. After a switch to text, `"a\nb"` was
   written with bytes overwritten, and more than 2,048 bytes failed an

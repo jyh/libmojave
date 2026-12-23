@@ -570,16 +570,24 @@ let set_line info name line =
    info.channel_file <- Lm_symbol.add name
 
 (*
+ * Input has a stream of its own on a pipe or a socket, and on a channel with
+ * functions and no descriptor: output has no effect on the input, and the
+ * location is where reading has reached. A file with a descriptor has one
+ * position for both, and a channel for output only has no input.
+ *)
+let two_streams info =
+   info.channel_mode <> OutChannel && (info.channel_kind <> FileChannel || info.channel_fd = None)
+
+(*
  * The write buffer has been written: drop its data from the output buffer.
  * Keep the data that was added after the write buffer was made (the write
  * may have stopped part of the way, or be the work of an output thread).
- * This moves the start line and position if this is a file.
- * For pipes and sockets, input and output are independent.
+ * This moves the start line and position, unless they are the input's.
  *)
 let release_output_buffer info =
    let written = info.write_out in
    let rest = info.out_max - written in
-   if info.channel_kind = FileChannel then
+   if not (two_streams info) then
       begin
          let line, char = line_of_index info info.out_buffer written in
             info.start_line   <- line;
@@ -625,12 +633,11 @@ let to_string info =
 (*
  * Flush the input.
  * When output is started, the remaining input is discarded: a file has one
- * position. A channel with no output buffer (an input-only string channel)
- * has no output position, so it keeps its input.
+ * position. A channel of two streams keeps its input.
  * Update the current position and line number information.
  *)
 let flush_input info =
-   if info.channel_kind = FileChannel && info.in_max <> 0 && Bytes.length info.out_buffer <> 0 then
+   if info.channel_kind = FileChannel && info.in_max <> 0 && not (two_streams info) then
       reset_input_buffer info
 
 (*
@@ -740,6 +747,7 @@ let start_output_thread info =
                         info.write_failed <- true;
                         finish ()
                    | exception exn ->
+                        info.write_failed <- true;
                         finish ();
                         raise exn)
          with
@@ -754,20 +762,25 @@ let start_output_threads wfd_pipe =
    List.iter start_output_thread wfd_pipe
 
 (*
- * Flush and close the channel.
+ * Flush and close the channel. The descriptor is closed whatever the flush
+ * does.
  *)
 let close info =
-   flush_input info;
-   let () =
-      try flush_output info with
-         Unix.Unix_error _ ->
-            ()
-   in
+   let close_descr () =
       match info.channel_fd with
          Some fd ->
             Unix.close fd
        | None ->
             ()
+   in
+      flush_input info;
+      match flush_output info with
+         ()
+       | exception Unix.Unix_error _ ->
+            close_descr ()
+       | exception exn ->
+            close_descr ();
+            raise exn
 
 (*
  * A channel with no output buffer (an input-only string channel) hands its
@@ -803,7 +816,16 @@ let output_byte info c =
    output_char info (Char.chr c)
 
 (*
- * Write a substring.
+ * Refuse a range outside the string before anything is done to the channel.
+ *)
+let check_range name length off len =
+   if off < 0 || len < 0 || off > length - len then
+      invalid_arg name
+
+(*
+ * Write a substring. If it fits in the buffer, but not in the room that is
+ * left, flush before any of it is taken: if the flush raises, the caller can
+ * output the same again.
  *)
 let rec output_buffer info buf off len =
    let max = info.out_max in
@@ -811,10 +833,11 @@ let rec output_buffer info buf off len =
    let avail = Bytes.length buffer - max in
       if len <> 0 then
          begin
+            check_range "Lm_channel.output_buffer" (String.length buf) off len;
             flush_input info;
             if Bytes.length buffer = 0 then
                write_unbuffered info (Bytes.of_string (String.sub buf off len)) 0 len
-            else if avail = 0 then
+            else if avail = 0 || (len > avail && len <= Bytes.length buffer && not info.out_expand) then
                begin
                   flush_output info;
                   output_buffer info buf off len
@@ -844,7 +867,10 @@ let write info buf off len =
    else
       begin
          if len <> 0 then
-            flush_input info;
+            begin
+               check_range "Lm_channel.write" (Bytes.length buf) off len;
+               flush_input info
+            end;
          flush_output info;
          info.write_fun buf off len
       end
@@ -858,9 +884,12 @@ let poll info =
       index <> max
 
 (*
- * Get data when the buffer is empty.
+ * Get data when all of the buffer has been read. The location moves past what
+ * was in it, but only when data has come: if the reader has none or raises,
+ * the buffer still tells a lexer which character stands before the next one.
  *)
 let fillbuf info =
+   let line, char = line_of_index info info.in_buffer info.in_max in
    let binary = info.channel_binary in
    let buf = info.in_buffer in
    let reader = info.read_fun in
@@ -885,8 +914,14 @@ let fillbuf info =
          in
             squash_text buf 0 (count + extra)
    in
-      info.in_index <- 0;
-      info.in_max <- count
+      info.start_line   <- line;
+      info.start_char   <- char;
+      info.middle_index <- 0;
+      info.middle_line  <- line;
+      info.middle_char  <- char;
+      info.in_index     <- 0;
+      info.in_max       <- count;
+      info.lex_index    <- 0
 
 (*
  * Get a single char.
@@ -1026,7 +1061,7 @@ let loc info =
    let out_buffer = info.out_buffer in
    let file = info.channel_file in
    let line, char =
-      if out_max <> 0 then
+      if out_max <> 0 && not (two_streams info) then
          line_of_index info out_buffer out_max
       else
          line_of_index info in_buffer in_index

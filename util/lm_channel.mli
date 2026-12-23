@@ -51,6 +51,13 @@ type mode =
 val create        : string -> kind -> mode -> bool -> Unix.file_descr option -> t
 val name          : t -> string
 val descr         : t -> Unix.file_descr
+
+(*
+ * Flush and close the channel. If the flush raises a Unix_error it is
+ * ignored, and what was not written is lost; flush first to see the error.
+ * Any other exception (of a writer from set_io_functions) is raised after
+ * the descriptor is closed.
+ *)
 val close         : t -> unit
 val info          : t -> int * kind * mode * bool
 
@@ -82,8 +89,9 @@ val set_binary_mode : t -> bool -> unit
 (*
  * The write function is arbitrary and can be replaced. It returns how much
  * it took; a flush calls it again for the rest, and write returns the same
- * number. If it can take nothing it has to raise: a flush calls a writer
- * that returns 0 again and again.
+ * number. If it can take nothing it has to raise Unix.Unix_error. One that
+ * returns 0 is called again and again, by a flush and by an output to a
+ * channel of of_string.
  *)
 val set_io_functions : t ->
    (bytes -> int -> int -> int) ->  (* Reader *)
@@ -93,6 +101,14 @@ val set_io_functions : t ->
 (* Positioning *)
 val tell            : t -> int
 val seek            : t -> int -> Unix.seek_command -> int
+
+(*
+ * The line and character that the input functions have reached, or the
+ * output functions on a channel for output only. On any other channel it is
+ * the input's, also when the channel is only written to, except on a file
+ * with a descriptor, which has one position. What read takes straight from
+ * the descriptor and what write puts there are not counted.
+ *)
 val loc             : t -> loc
 
 (* Check if there is already input in the buffer *)
@@ -123,7 +139,13 @@ val read          : t -> bytes -> int -> int -> int
  *)
 val flush         : t -> unit
 
-(* Buffered IO *)
+(*
+ * Buffered IO. When the buffer has no room these flush it, and raise if that
+ * flush does. An output of up to 4096 bytes is then not taken at all, and can
+ * be tried again; of a longer one a part may be in the buffer. A channel of
+ * of_string has no output buffer: if its writer raises, it may have taken a
+ * part already.
+ *)
 val output_char   : t -> char -> unit
 val output_byte   : t -> int -> unit
 val output_buffer : t -> string -> int -> int -> unit

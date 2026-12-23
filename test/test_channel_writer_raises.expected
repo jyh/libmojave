@@ -1,0 +1,8 @@
+the writer raises a Unix_error, select with a limit of 2 s  = 1 ready
+  select with no limit  = 1 ready
+  flush  = EXN Unix.Unix_error(Unix.ENOSPC, "write", "")
+  the writer takes it now, flush  = abc
+the writer raises Failure, select with a limit of 2 s  = 1 ready
+  select with no limit  = 1 ready
+  flush  = EXN Failure("no room")
+  the writer takes it now, flush  = abc

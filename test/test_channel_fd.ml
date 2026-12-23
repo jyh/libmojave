@@ -136,6 +136,10 @@ let () =
   read_after "output_buffer of 0 bytes" (fun ch -> C.output_buffer ch "xyz" 1 0);
   read_after "write of 0 bytes" (fun ch -> ignore (C.write ch (Bytes.of_string "xyz") 1 0));
   read_after "output_string \"X\"" (fun ch -> C.output_string ch "X");
+  read_after "write of 1 byte" (fun ch -> ignore (C.write ch (Bytes.of_string "X") 0 1));
+  let refused f ch = match f ch with () -> print_string "no exception, " | exception Invalid_argument _ -> () in
+  read_after "output_buffer past the end of its string" (refused (fun ch -> C.output_buffer ch "abc" 5 2));
+  read_after "write past the end of its string" (refused (fun ch -> ignore (C.write ch (Bytes.of_string "abc") 5 2)));
   Sys.remove tmp
 
 let () =
@@ -156,6 +160,37 @@ let () =
       line name (string_of_int k ^ " cases")
         (if g = k then "0 disagree" else Printf.sprintf "%d disagree (first: %s)" (k - g) (Hashtbl.find first name)))
     (List.rev !order)
+
+(* The location on a socket for both directions is where reading has reached,
+   and on the write end of a pipe where writing has. *)
+let () =
+  let at c = let _, l, ch, _, _ = Lm_location.dest_loc (C.loc c) in Printf.sprintf "%d:%d" l ch in
+  let a, b = Unix.socketpair Unix.PF_UNIX Unix.SOCK_STREAM 0 in
+  let c = C.create "socket" C.SocketChannel C.InOutChannel true (Some a) in
+  ignore (Unix.write_substring b "one\ntwo\nthree\n" 0 14);
+  Unix.shutdown b Unix.SHUTDOWN_SEND; (* input that is lost is an end of file, not a wait *)
+  let l1 = C.input_line c in
+  let p1 = at c in
+  C.output_string c "a\nb\nxy";
+  let p2 = at c in
+  C.flush c;
+  let p3 = at c in
+  let l2 = C.input_line c in
+  line "socket: read a line, output two and a part, flush, read a line" ""
+    (Printf.sprintf "%s at %s, %s, %s, %s at %s" l1 p1 p2 p3 l2 (at c));
+  C.close c; Unix.close b;
+  let r, w = Unix.pipe () in
+  let c = C.create "pipe" C.PipeChannel C.OutChannel true (Some w) in
+  C.output_string c "a\nb\nxy";
+  let p1 = at c in
+  C.flush c;
+  let p2 = at c in
+  C.output_string c "\n\nz";
+  let p3 = at c in
+  C.flush c;
+  line "pipe out: output two lines and a part, flush, two more and a part, flush" ""
+    (String.concat ", " [ p1; p2; p3; at c ]);
+  C.close c; Unix.close r
 
 (* Select over pipes. *)
 let () =
