@@ -69,6 +69,7 @@ bug is listed in [`CHANGES.md`](./CHANGES.md), with the defects fixed so far.
 | `test_channel.ml` | pin | `Lm_channel` |
 | `test_channel_fd.ml` | model | `Lm_channel` |
 | `test_channel_fork.ml` | pin | `Lm_channel` |
+| `test_channel_late_output.ml` | model | `Lm_channel`, `Lm_location` |
 | `test_channel_lex_text.ml` | pin | `Lm_channel`, `Lm_lexer`, `Lm_printf` |
 | `test_channel_model.ml` | model | `Lm_channel` |
 | `test_channel_of_string.ml` | pin | `Lm_channel` |
@@ -188,7 +189,7 @@ bug is listed in [`CHANGES.md`](./CHANGES.md), with the defects fixed so far.
 | `test_thread.ml` | pin | `Lm_thread` |
 | `test_thread_event.ml` | pin | `Lm_printf`, `Lm_thread`, `Lm_thread_event` |
 | `test_thread_event_null.ml` | pin | `Lm_thread`, `Lm_thread_event` |
-| `test_thread_pool.ml` | pin | `Lm_thread_pool` |
+| `test_thread_pool.ml` | pin | `Lm_channel`, `Lm_thread_pool` |
 | `test_thread_pool_null.ml` | pin | `Lm_thread_pool` |
 | `test_thread_shell.ml` | pin | `Lm_thread_shell` |
 | `test_thread_state.ml` | model | `Lm_thread` |
@@ -198,7 +199,7 @@ bug is listed in [`CHANGES.md`](./CHANGES.md), with the defects fixed so far.
 | `test_uname.ml` | pin | `Lm_uname` |
 | `test_unix_util_rest.ml` | pin | `Lm_unix_util` |
 
-138 test files: 58 model checks, 80 pins.
+139 test files: 59 model checks, 80 pins.
 <!-- end test table -->
 
 Known gaps:

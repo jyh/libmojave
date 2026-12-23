@@ -438,3 +438,8 @@
  (alias runtest)
  (enabled_if (and (= %{os_type} Win32) (= %{profile} threads)))
  (action (diff test_channel_pipe.win32.threads.expected test_channel_pipe.output)))
+
+(test
+ (name test_channel_late_output)
+ (modules test_channel_late_output)
+ (libraries libmojave pin unix))

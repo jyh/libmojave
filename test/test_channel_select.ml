@@ -38,6 +38,17 @@ let () =
   line "select [] [b] [] 0, \"zz\" buffered in b" "" (guard (fun () -> sel [] [ b ] [] 0.0));
   line "  select [a] [] [] 0 (did select flush b?)" "" (guard (fun () -> sel [ a ] [] [] 0.0));
   line "  read a" "" (let buf = Bytes.create 2 in let n = C.read a buf 0 2 in Bytes.sub_string buf 0 n);
+  (* a write that takes 3 of the 6 bytes, then more output *)
+  let calls = ref 0 in
+  let fd = C.descr b in
+  C.set_io_functions b (fun _ _ _ -> 0) (fun buf off len -> incr calls; Unix.write fd buf off (if !calls = 1 then min 3 len else len));
+  C.output_string b "abcdef";
+  line "select [] [b] [] 0, \"abcdef\" buffered in b, 3 bytes taken" "" (guard (fun () -> sel [] [ b ] [] 0.0));
+  C.output_string b "GH";
+  line "  output \"GH\", select [] [b] [] 0 twice" "" (guard (fun () -> let x = sel [] [ b ] [] 0.0 in x ^ ", " ^ sel [] [ b ] [] 0.0));
+  C.flush b;
+  line "  flush b, read a" "" (let buf = Bytes.create 20 in let n = C.read a buf 0 20 in str (Bytes.sub_string buf 0 n));
+  C.set_io_functions b (fun buf off len -> Unix.read fd buf off len) (fun buf off len -> Unix.write fd buf off len);
   let r, dt = timed (fun () -> guard (fun () -> sel [ a ] [] [] 0.3)) in
   line "select [a] [] [] 0.3, nothing sent" "" (Printf.sprintf "%s, waited >= 0.25 s: %b" r (dt >= 0.25));
   (* a negative timeout, the peer writing after 0.3 s *)
