@@ -199,7 +199,7 @@
  (name test_thread_pool)
  (modules test_thread_pool)
  (enabled_if (= %{profile} threads))
- (libraries libmojave pin threads.posix))
+ (libraries libmojave pin unix threads.posix))
 
 (test
  (name test_getlk)

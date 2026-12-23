@@ -1015,7 +1015,9 @@ let select_aux rfd_sockets wfd_sockets efd_sockets timeout =
    let rfd = List.map descr rfd_sockets in
    let wfd = List.map descr wfd_sockets in
    let efd = List.map descr efd_sockets in
-   let rfd, wfd, efd = Unix.select rfd wfd efd timeout in
+   (* Release the pool's lock while waiting: an output thread that select_poll
+      started cannot write until it has the lock. *)
+   let rfd, wfd, efd = blocking_section (fun () -> Unix.select rfd wfd efd timeout) () in
    let rfd_sockets = List.filter (fun fd -> List.mem (descr fd) rfd) rfd_sockets in
    let wfd_sockets, wrote =
       List.fold_left (fun (wfd_sockets, wrote) fd ->

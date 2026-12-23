@@ -2,7 +2,25 @@
 
 ## Unreleased
 
+### Fixed
+
+- On Windows with system threads, `Lm_channel.select` on a pipe channel that
+  holds buffered output never saw the output written. `select` starts a
+  thread to write it, but waited without releasing the lock of
+  `Lm_thread_pool`, so the thread could not run: a `select` with a timeout
+  used all of it and returned nothing, and one with no limit never returned.
+  `select` now waits in `Lm_thread_pool.blocking_section`, as reads and
+  writes do. This also lets the pool's other jobs run while `select` waits,
+  on every platform. `test/test_channel_pipe.ml` pins the first on Windows
+  and `test/test_thread_pool.ml` the second everywhere.
+
 ### Tests
+
+- Windows CI compares the tests' output with system threads too. It ran the
+  tests in that profile and compared nothing, so `test_thread`,
+  `test_thread_event`, `test_thread_pool` and `test_thread_state`, which
+  exist only there, had never been checked on Windows. They pass; the defect
+  above is the one difference that it found.
 
 - `test/test_term_pty.ml` opens its pseudo-terminal itself (`posix_openpt`,
   `grantpt`, `unlockpt` and `ptsname` through `test_term_pty_stubs.c`) and

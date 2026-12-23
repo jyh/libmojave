@@ -46,4 +46,8 @@ let () =
   line "select [] [w] [] 2.0, \"abc\" buffered in w" "" (guard (fun () -> sel [] [ w ] [] 2.0));
   C.flush w;
   line "  after flush w, read the pipe" "" (let b = Bytes.create 3 in str (Bytes.sub_string b 0 (Unix.read rfd b 0 3)));
+  C.output_string w "de";
+  line "select [] [w] [] (-1), \"de\" buffered in w" "" (guard (fun () -> sel [] [ w ] [] (-1.0)));
+  C.flush w;
+  line "  after flush w, read the pipe" "" (let b = Bytes.create 2 in str (Bytes.sub_string b 0 (Unix.read rfd b 0 2)));
   C.close w; C.close r
