@@ -34,6 +34,11 @@
    there). *)
 open Pin
 
+(* What the child writes where Lm_ncurses is not linked. Only the child can
+   tell: curses_enabled is also false where TERM is not set, as in a container,
+   and the parent may run there. The child always has a TERM. *)
+let no_ncurses = "NO-NCURSES"
+
 let child () =
   let say fmt = Printf.printf ("R " ^^ fmt ^^ "\n%!") in
   let rows, cols = Lm_termsize.term_size Unix.stdout in
@@ -53,7 +58,8 @@ let child () =
   else
     (* Not a check: the line keeps the output the same everywhere. The parent
        says so in the log; this process's stderr is the terminal. *)
-    say (if rows = 0 && cols = 0 then "curses falls back to a size" else "curses agrees")
+    (Printf.printf "%s\n%!" no_ncurses;
+     say (if rows = 0 && cols = 0 then "curses falls back to a size" else "curses agrees"))
 
 let rec find s p i =
   if i + String.length p > String.length s then None
@@ -77,6 +83,9 @@ let read_all fd =
   Buffer.contents b
 
 let timeout = 60
+
+(* Whether the log says already that the lines about curses are not checked. *)
+let told = ref false
 
 (* The child of the run in progress, so that the alarm can end it. *)
 let child_pid = ref 0
@@ -102,6 +111,10 @@ let run rows cols =
   Unix.close slave;
   let out = read_all master in
   Unix.close master;
+  if not !told && find out no_ncurses 0 <> None then begin
+    told := true;
+    prerr_endline "test_term_pty: this build has no ncurses; the lines about curses are not checked"
+  end;
   let lines =
     List.filter_map (fun l ->
         let l = String.concat "" (String.split_on_char '\r' l) in
@@ -124,8 +137,6 @@ let () =
      | why ->
          Printf.printf "SKIP: test_term_pty: this environment refuses a pseudo-terminal (%s)\n%!" why;
          exit 0);
-    if not Lm_ncurses.curses_enabled then
-      prerr_endline "test_term_pty: this build has no ncurses; the lines about curses are not checked";
     (* The test must run where script(1), stty and sh are missing (as in
        opam-repository's Alpine and Fedora images), so no program is looked
        up by name: PATH names a directory that does not exist. *)

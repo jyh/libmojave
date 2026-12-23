@@ -26,12 +26,12 @@ trap 'rm -f "$log"' EXIT
 "$@" 2>&1 | tee "$log"
 
 found=0
-grep -a 'SKIP: ' "$log" > /dev/null || found=$?
+LC_ALL=C grep -a 'SKIP: ' "$log" > /dev/null || found=$?
 if [ "$found" -gt 1 ]; then
   echo "no_skip.sh: grep failed ($found), so nobody knows whether a test was skipped" >&2
   exit 1
 elif [ "$found" -eq 0 ]; then
   echo "no_skip.sh: skipped, so not tested here:" >&2
-  grep -a 'SKIP: ' "$log" >&2
+  LC_ALL=C grep -a 'SKIP: ' "$log" >&2
   exit 1
 fi
