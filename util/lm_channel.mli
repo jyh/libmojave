@@ -70,7 +70,8 @@ val to_string         : t -> string
 val set_line      : t -> string -> int -> unit
 
 (*
- * Set text vs binary mode.
+ * Set text vs binary mode. Output that is still in the buffer is written
+ * in the new mode; flush first if it should not be.
  * No effect unless on Win32.
  *)
 val set_binary_mode : t -> bool -> unit
@@ -124,6 +125,8 @@ val output_string : t -> string -> unit
  * write is a partial write, straight to the descriptor after flushing
  * the buffer: always binary, so "\n" is not written as "\r\n" on a
  * text-mode channel. The output functions above translate.
+ * It returns how much it wrote. If the system refuses the rest, that is
+ * less than was asked for, and the next write raises the error.
  *)
 val write         : t -> bytes -> int -> int -> int
 

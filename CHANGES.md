@@ -10,8 +10,9 @@
   `Lm_thread_pool`, so the thread could not run: a `select` with a timeout
   used all of it and returned nothing, and one with no limit never returned.
   `select` now releases that lock while any such thread is at work, its own
-  or one that an earlier `select` left behind. With no such thread it waits
-  as before, and so does a caller that does not hold the lock.
+  or one that an earlier `select` left behind. The program's own jobs in the
+  pool can run during that wait too. With no such thread `select` waits as
+  before, and so does a caller that does not hold the lock.
   `test/test_channel_pipe.ml` pins it.
 - There, a `select` for writing with no limit never returned either when the
   reader of the pipe was gone: the thread's error was dropped and the write
@@ -26,6 +27,16 @@
   `test/test_channel_late_output.ml` checks it against a model.
 - `Lm_channel.tell` counted the part of the buffer that such a flush had
   already written a second time.
+- When the system took a part of a write and refused the rest (a full disk,
+  a file size limit), `Lm_channel` did not know of that part, and the next
+  flush wrote it again. The part is now counted, and the next write meets the
+  error. `Lm_channel.write` returns how much it wrote; it raised in that case.
+  `test/test_channel_partial_write.ml` pins it.
+- On Windows, `Lm_channel.set_binary_mode` spoiled the output of a channel
+  that was created in the other mode. After a switch to text, `"a\nb"` was
+  written with bytes overwritten, and more than 2,048 bytes failed an
+  assertion; after a switch to binary, bytes were written that were never
+  output. `test/test_channel_set_mode.ml` checks it against a model.
 
 ### Tests
 
