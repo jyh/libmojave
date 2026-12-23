@@ -1,0 +1,109 @@
+(* Lm_channel: what an input function has taken when the reader refuses more
+   (EAGAIN) stays in the channel, and the next call finds it (2026-12-22).
+   First one text in parts, with a refusal in the middle of a line. Then
+   random texts of 9000 characters, longer than the buffer (4096), through
+   of_fun, against a cursor on the text: input_char, input_line,
+   input_entire_line, input_buffer, read and a lexer with ^, each tried again
+   after a refusal, by the same function or by another one. The data, the
+   location and what the lexer takes for the beginning of a line must be the
+   text's. At the end of the text input_line gives the part of a line that is
+   there, and input_buffer raises End_of_file. *)
+open Pin
+module C = Lm_channel
+
+let state = ref 878
+let next () = state := (!state * 1103515245 + 12345) land 0x7fffffff; !state lsr 8
+let pick n = next () mod n
+
+module Action = struct
+  type action = string
+  let pp_print_action out s = Lm_printf.pp_print_string out s
+  let hash = Hashtbl.hash
+  let compare = compare
+  let choose = min
+end
+module L = Lm_lexer.MakeLexer (C.LexerInput) (Action)
+let lexer =
+  List.fold_left (fun l (name, r) -> snd (L.add_clause l name r)) L.empty
+    [ "at the beginning", "^[a-z\\n]"; "in the line", "[a-z\\n]" ]
+
+let refuse () = raise (Unix.Unix_error (Unix.EAGAIN, "read", ""))
+
+(* The parts one by one; "!" is a refusal. *)
+let parts l =
+  let l = ref l in
+  fun b o _ -> match !l with
+    | [] -> 0
+    | "!" :: t -> l := t; refuse ()
+    | s :: t -> l := t; Bytes.blit_string s 0 b o (String.length s); String.length s
+
+let block n c =
+  let b = Bytes.make n '.' in
+  C.input_buffer c b 0 n; Bytes.to_string b
+
+let () =
+  List.iter (fun (name, f) ->
+    let c = C.of_fun (parts [ "one\ntw"; "!"; "o\n"; "!"; "three\nfour" ]) (fun _ _ l -> l) in
+    let try_ () = match f c with
+      | s -> str s
+      | exception Unix.Unix_error (Unix.EAGAIN, _, _) -> "EAGAIN"
+      | exception End_of_file -> "end" in
+    line name "" (String.concat ", " (List.init 9 (fun _ -> try_ ()))))
+    [ "input_line", C.input_line; "input_entire_line", C.input_entire_line; "input_buffer of 5", block 5 ]
+
+let source s =
+  let off = ref 0 in
+  fun b o l ->
+    if pick 3 = 0 then refuse ();
+    let n = min l (String.length s - !off) in
+    let n = if n > 1 then 1 + pick (min n 400) else n in
+    Bytes.blit_string s !off b o n; off := !off + n; n
+
+let past s place = String.fold_left (fun (l, c) ch -> if ch = '\n' then l + 1, 0 else l, c + 1) place s
+
+exception Differs of string
+let refusals = ref 0
+let run () =
+  let n = 9000 in
+  let t = String.init n (fun _ -> match pick 150 with 0 -> '\n' | _ -> Char.chr (97 + pick 26)) in
+  let c = C.of_fun (source t) (fun _ _ l -> l) in
+  let p = ref 0 and at = ref (1, 0) in
+  let where () = let _, l, ch, _, _ = Lm_location.dest_loc (C.loc c) in l, ch in
+  let to_newline incl =
+    match String.index_from_opt t !p '\n' with
+    | Some i -> String.sub t !p (i - !p), i + (if incl then 1 else 0) - !p, i + 1
+    | None -> String.sub t !p (n - !p), n - !p, n in
+  let took what got want upto =
+    if got <> want then raise (Differs what);
+    at := past (String.sub t !p (upto - !p)) !at; p := upto in
+  try
+    while !p < n do
+      (try match pick 6 with
+         | 0 -> took "input_char" (String.make 1 (C.input_char c)) (String.make 1 t.[!p]) (!p + 1)
+         | 1 -> let want, _, e = to_newline false in took "input_line" (C.input_line c) want e
+         | 2 -> let _, len, e = to_newline true in took "input_entire_line" (C.input_entire_line c) (String.sub t !p len) e
+         | 3 -> let k = min (1 + pick 900) (n - !p) in took "input_buffer" (block k c) (String.sub t !p k) (!p + k)
+         | 4 when C.poll c -> (* loc does not count what read takes past the buffer *)
+           let b = Bytes.create 50 in
+           let k = C.read c b 0 50 in took "read" (Bytes.sub_string b 0 k) (String.sub t !p k) (!p + k)
+         | _ -> let name, _, s, _ = L.lex lexer c in
+           let first = !p = 0 || t.[!p - 1] = '\n' in
+           if name <> (if first then "at the beginning" else "in the line") then raise (Differs "the beginning of a line");
+           took "the lexer" s (String.make 1 t.[!p]) (!p + 1)
+       with Unix.Unix_error (Unix.EAGAIN, _, _) -> incr refusals);
+      if where () <> !at then raise (Differs "the location")
+    done;
+    match C.input_line c with
+    | _ -> "something after the end"
+    | exception End_of_file -> "as the model"
+    | exception Unix.Unix_error _ -> "as the model"
+  with Differs s -> s ^ " differs"
+
+let () =
+  let h = Hashtbl.create 5 in
+  for _ = 1 to 100 do
+    let r = guard run in
+    Hashtbl.replace h r (1 + try Hashtbl.find h r with Not_found -> 0)
+  done;
+  line "100 random texts" "" (String.concat ", " (List.sort compare (Hashtbl.fold (fun r n l -> Printf.sprintf "%d %s" n r :: l) h [])));
+  line "more than 1000 refusals" "" (string_of_bool (!refusals > 1000))

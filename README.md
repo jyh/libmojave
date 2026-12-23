@@ -69,6 +69,7 @@ bug is listed in [`CHANGES.md`](./CHANGES.md), with the defects fixed so far.
 | `test_channel.ml` | pin | `Lm_channel` |
 | `test_channel_fd.ml` | model | `Lm_channel`, `Lm_location` |
 | `test_channel_fork.ml` | pin | `Lm_channel` |
+| `test_channel_input_whole.ml` | model | `Lm_channel`, `Lm_lexer`, `Lm_location`, `Lm_printf` |
 | `test_channel_late_output.ml` | model | `Lm_channel`, `Lm_location` |
 | `test_channel_lex_text.ml` | pin | `Lm_channel`, `Lm_lexer`, `Lm_printf` |
 | `test_channel_model.ml` | model | `Lm_channel` |
@@ -204,7 +205,7 @@ bug is listed in [`CHANGES.md`](./CHANGES.md), with the defects fixed so far.
 | `test_uname.ml` | pin | `Lm_uname` |
 | `test_unix_util_rest.ml` | pin | `Lm_unix_util` |
 
-144 test files: 62 model checks, 82 pins.
+145 test files: 63 model checks, 82 pins.
 <!-- end test table -->
 
 Known gaps:

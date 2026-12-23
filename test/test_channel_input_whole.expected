@@ -1,0 +1,5 @@
+input_line  = "one", EAGAIN, "o", EAGAIN, "three", "four", end, end, end
+input_entire_line  = "one\n", EAGAIN, "o\n", EAGAIN, "three\n", "four", end, end, end
+input_buffer of 5  = "one\nt", EAGAIN, EAGAIN, "three", "\nfour", end, end, end, end
+100 random texts  = 100 the location differs
+more than 1000 refusals  = false
