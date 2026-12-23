@@ -7,6 +7,11 @@
 # (test/skip_filter.ml). Someone building in a sandbox wants that. CI does not:
 # nothing refuses these there, so a SKIP line means that a test stopped
 # running, and nothing else would say so.
+#
+# `dune build` runs the tests too, so by the time CI comes here most are done
+# and do not run again. A test that can be skipped has (deps (universe)) in
+# test/dune: that is what makes it run again, and print its line, under this
+# script. Without it a skip in the build step would not be seen.
 set -euo pipefail
 
 if [ $# -eq 0 ]; then
