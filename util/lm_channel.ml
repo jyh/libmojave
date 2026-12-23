@@ -577,6 +577,16 @@ let shift_input_buffer info keep =
       info.in_max       <- in_max - drop;
       info.lex_index    <- lex_index - drop
 
+(*
+ * Make a larger input buffer. The buffer of a string channel is the string,
+ * which has no room at all.
+ *)
+let grow_input_buffer info =
+   let buffer = info.in_buffer in
+   let new_buffer = Bytes.create (Stdlib.max (Bytes.length buffer * 2) 32) in
+      Bytes.blit buffer 0 new_buffer 0 info.in_max;
+      info.in_buffer <- new_buffer
+
 let set_line info name line =
    shift_input_buffer info 0;
    info.start_line   <- line;
@@ -933,6 +943,8 @@ let rec read_input info off room =
 let fillbuf info =
    if info.in_index > 1 then
       shift_input_buffer info 1;
+   if Bytes.length info.in_buffer - info.in_max <= 1 then
+      grow_input_buffer info;
    let max = info.in_max in
    let count = read_input info max (Bytes.length info.in_buffer - max) in
       if count = 0 then
@@ -1441,10 +1453,10 @@ struct
           * Otherwise grow it.
           *)
          else
-            let new_buffer = Bytes.create (Stdlib.max (len * 2) 32) in
-               Bytes.blit buffer 0 new_buffer 0 max;
-               channel.in_buffer <- new_buffer;
+            begin
+               grow_input_buffer channel;
                lex_fill channel
+            end
 
    (*
     * Get the next character in lex mode.

@@ -81,6 +81,11 @@
   that came in parts was not translated, and everything was lost when that
   read raised. The `"\r"` now waits in the channel for the next read
   (`test/test_channel_text_cr.ml`).
+- `Lm_channel.set_io_functions` on a channel of `of_string ""`: the input
+  functions gave `End_of_file` without asking the new reader, since the
+  buffer of such a channel is the string, which has no room. A lexer on the
+  same channel read it (`test/test_channel_text_cr.ml`). Before 1.1.0 this
+  raised `Invalid_argument` (#99).
 - On Windows with system threads, `Lm_channel.select` on a pipe channel that
   holds buffered output never saw the output written. `select` starts a
   thread to write it, but waited without releasing the lock of

@@ -108,6 +108,16 @@ let () =
       (guard (fun () -> let name, _, s, _ = L.lex lexer c in name ^ " " ^ str s)))
     [ "\n"; "x"; "x\n"; "\nx" ]
 
+(* The buffer of a string channel is the string. It can have no room for what
+   a reader, set later, gives. *)
+let () =
+  List.iter (fun n ->
+    List.iter (fun (name, f) ->
+      let c = C.of_string (String.make n 's') in
+      C.set_io_functions c (parts [ "ab"; "!"; "c\n" ]) (fun _ _ l -> l);
+      line (Printf.sprintf "a string of %d and then \"abc\\n\" from a reader" n) name (guard (fun () -> str (all f c)))) ways)
+    [ 0; 1; 2 ]
+
 (* On a file: tell counts the "\r" that waits, and output discards it. *)
 let () =
   let name = Filename.temp_file "cr" ".txt" in
