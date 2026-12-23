@@ -136,4 +136,11 @@ let () =
   C.output_string c "X";
   line "a \"\\r\" alone that waits, then output, then a character" r (guard (fun () -> str (by_char c)));
   C.close c;
+  let c = file "" in
+  let read = parts [ "xyz\r"; "bc" ] in
+  C.set_io_functions c (fun b o l -> C.output_string c "?"; read b o l) (fun _ _ l -> l);
+  line "a file whose reader outputs while a \"\\r\" waits" "" (guard (fun () ->
+    let s = String.init 5 (fun _ -> C.input_char c) in
+    let _, l, ch, _, _ = Lm_location.dest_loc (C.loc c) in Printf.sprintf "%s at %d:%d" (str s) l ch));
+  C.close c;
   Sys.remove name

@@ -44,3 +44,4 @@ a string of 2 and then "abc\n" from a reader by a lexer = "ssabc\n"
 a file "ab\r": tell after each character "ab" = 1 2
 then output, then the rest  = EXN End_of_file
 a "\r" alone that waits, then output, then a character refused = "b"
+a file whose reader outputs while a "\r" waits  = "xyz\rb" at 1:7

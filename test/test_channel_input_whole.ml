@@ -80,9 +80,33 @@ let () =
   let c = C.create name C.FileChannel C.InOutChannel true (Some (Unix.openfile name [ Unix.O_RDWR ] 0)) in
   let read = parts [ "one\n"; "two\n"; "three\n" ] in
   C.set_io_functions c (fun b o l -> C.output_string c "?"; read b o l) (fun _ _ l -> l);
-  let l1 = C.input_line c in let l2 = C.input_line c in let l3 = C.input_line c in
-  line "a file whose reader outputs, input_line" "" (String.concat ", " (List.map str [ l1; l2; l3 ]));
+  let at () = let _, l, ch, _, _ = Lm_location.dest_loc (C.loc c) in Printf.sprintf " at %d:%d" l ch in
+  let next () = let s = str (C.input_line c) in s ^ at () in
+  let l1 = next () in let l2 = next () in let l3 = next () in
+  line "a file whose reader outputs, input_line" "" (String.concat ", " [ l1; l2; l3 ]);
+  let read = parts [ "ab"; "cd" ] in
+  C.set_io_functions c (fun b o l -> C.output_string c "x\ny"; read b o l) (fun _ _ l -> l);
+  let next () = let s = str (String.make 1 (C.input_char c)) in s ^ at () in
+  let l1 = next () in let l2 = next () in let l3 = next () in let l4 = next () in
+  line "two lines each time, input_char" "" (String.concat ", " [ l1; l2; l3; l4 ]);
   C.close c; Sys.remove name
+
+(* The refusal comes when nothing has been taken yet: the next lexeme is still
+   in the middle of a line. *)
+let () =
+  List.iter (fun (name, f) ->
+    let refusing = ref true in
+    let c = ref (C.of_string "") in
+    let read = parts [ "a"; "bc\n" ] in
+    let first = ref true in
+    c := C.of_fun
+      (fun b o l -> if !first then first := false else C.output_string !c "?"; read b o l)
+      (fun _ _ l -> if !refusing then (refusing := false; refuse ()) else l);
+    let a = String.make 1 (C.input_char !c) in
+    let b = match f !c with s -> str s | exception Unix.Unix_error (Unix.EAGAIN, _, _) -> "EAGAIN" in
+    line ("a reader that outputs after \"" ^ a ^ "\", " ^ name ^ ", then a lexer") b
+      (guard (fun () -> let name, _, s, _ = L.lex lexer !c in name ^ " " ^ str s)))
+    [ "input_char", (fun c -> String.make 1 (C.input_char c)); "input_line", C.input_line; "input_buffer of 2", block 2 ]
 
 (* A file has one position: input after output starts where the output ended. *)
 let () =
@@ -138,10 +162,11 @@ let run () =
        with Unix.Unix_error (Unix.EAGAIN, _, _) -> incr refusals);
       if where () <> !at then raise (Differs "the location")
     done;
-    match C.input_line c with
-    | _ -> "something after the end"
-    | exception End_of_file -> "as the model"
-    | exception Unix.Unix_error _ -> "as the model"
+    let rec at_end () = match C.input_line c with
+      | _ -> "something after the end"
+      | exception End_of_file -> "as the model"
+      | exception Unix.Unix_error _ -> at_end () in
+    at_end ()
   with Differs s -> s ^ " differs"
 
 let () =

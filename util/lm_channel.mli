@@ -92,6 +92,11 @@ val set_binary_mode : t -> bool -> unit
  * number. If it can take nothing it has to raise Unix.Unix_error. One that
  * returns 0 is called again and again, by a flush and by an output to a
  * channel of of_string.
+ *
+ * The reader can output to the channel. On a file with a descriptor, which has
+ * one position, that output discards the input that is not read yet: a lexer
+ * must not read such a channel, and after a read that is refused the location
+ * is not right.
  *)
 val set_io_functions : t ->
    (bytes -> int -> int -> int) ->  (* Reader *)

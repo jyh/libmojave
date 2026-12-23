@@ -920,7 +920,7 @@ let rec read_input info off room =
    let held = if info.in_cr then 1 else 0 in
    let count = info.read_fun buf (off + held) (room - held) in
    let total = held + count in
-      if info.in_cr then
+      if held <> 0 then
          Bytes.set buf off '\r';
       info.in_cr <- false;
       if count = 0 || info.channel_binary then
@@ -949,9 +949,19 @@ let fillbuf info =
    let count = read_input info max (Bytes.length info.in_buffer - max) in
       if count = 0 then
          raise End_of_file;
-      (* a reader that outputs to a file's channel has reset the indexes *)
-      info.in_index <- max;
-      info.in_max   <- max + count
+      if info.in_max = max then
+         begin
+            info.in_index <- max;
+            info.in_max   <- max + count
+         end
+      else
+         begin
+            (* The reader has output to a file's channel, which discards the
+             * input: the location is already past the character that was kept. *)
+            Bytes.blit info.in_buffer max info.in_buffer 0 count;
+            info.in_index <- 0;
+            info.in_max   <- count
+         end
 
 (*
  * Get a single char.
