@@ -20,5 +20,7 @@ binary, refused after 0 bytes, then text  = refused: true, the first in the old 
 binary, refused after 2 bytes, then text  = refused: true, the first in the old mode, the second in the new: true
 text, refused after 0 bytes, then binary  = refused: true, the first in the old mode, the second in the new: true
 text, refused after 2 bytes, then binary  = refused: true, the first in the old mode, the second in the new: true
+binary, a select, then text, then more of them  = 2 bytes at first, the first in the old mode, the second in the new: true
+text, a select, then binary, then more of them  = 2 bytes at first, the first in the old mode, the second in the new: true
 400 random sequences, every request as the model has it  = true
 a write was pending at 400 switches or more  = true
