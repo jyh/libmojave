@@ -1,0 +1,3 @@
+write 200000 bytes, no limit  = 200000; the file is the output: true
+output 3000 bytes, flush until it is done, the file one block long  = refused at least twice: true; the pieces are the output: false; tell right each time: false
+write the same in as many calls as it takes  = each returned what the file got: false; the pieces are the output: false
