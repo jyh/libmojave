@@ -5,6 +5,7 @@ name: Build
 # name -- so the two builds also agree with each other.
 # It runs the pinning tests in test/, fails when one of them was skipped
 # (scripts/no_skip.sh), and checks that the README's table of them is current.
+# It runs them in two of opam-repository's images as well.
 # It builds the Unix code paths only: windows.yml compiles the
 # Win32 branches.
 on:
@@ -22,6 +23,32 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 scripts/test_table.py --check
+
+  # opam-repository tests a release in these images. 1.1.2's tests failed
+  # there, on Alpine and Fedora, after its release: they needed a program that
+  # the images do not have. This is the build of libmojave.opam with its tests.
+  # Alpine has OCaml 4.14 here, because OCaml 5.4 does not start in its image
+  # on some of the runners ("Failed to allocate signal stack for domain 0", on
+  # each of 3 with an Intel processor and on none of 5 with an AMD one).
+  # Fedora's image has no ncurses, so what the library does without it is
+  # tested there; the log names the two tests that check less then.
+  opam-images:
+    name: tests in the image ocaml/opam:${{ matrix.image }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [alpine-3.24-ocaml-4.14, fedora-45-ocaml-5.4]
+    steps:
+      - uses: actions/checkout@v4
+      - name: build and test in the image
+        env:
+          IMAGE: ocaml/opam:${{ matrix.image }}
+        run: |
+          chmod -R a+rwX .   # the image's user is another one
+          docker run --rm -v "$PWD:/src" -w /src "$IMAGE" bash -c '
+            opam install -y dune dune-configurator &&
+            bash scripts/no_skip.sh opam exec -- dune build -p libmojave @install @runtest'
 
   omake:
     name: build with OMake and dune (OCaml ${{ matrix.ocaml }})

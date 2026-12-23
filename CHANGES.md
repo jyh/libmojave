@@ -142,6 +142,9 @@
 - CI fails when a test is skipped (`scripts/no_skip.sh`). A skipped test passes
   the suite, so without this nothing would say that one of the four had
   stopped running.
+- CI builds the package and runs its tests in two of the images in which
+  opam-repository tests a release, `ocaml/opam` with Alpine 3.24 (OCaml 4.14)
+  and with Fedora 45 (OCaml 5.4). 1.1.2's tests fail in both.
 
 ## 1.1.2 (2026-12-01)
 

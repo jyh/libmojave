@@ -13,6 +13,10 @@ let shape = function None -> "absent" | Some s -> if s <> "" && s.[0] = '\027' t
 let child () =
   let t = try Sys.getenv "TERM" with Not_found -> "(unset)" in
   let dumb = t = "dumb" in
+  (* Said here and not in the parent: curses_enabled is also false where TERM
+     is not set, as in a container, and the parent may run there. *)
+  if t = "xterm" && not Lm_ncurses.curses_enabled then
+    prerr_endline "test_terminfo: this build has no ncurses; every capability is absent, so none is checked";
   let ok s = if dumb then s = "absent" else s = "absent" || s = "an escape sequence" in
   let r = [ shape (Lm_terminfo.tgetstr Lm_terminfo.enter_bold_mode);
             shape (Lm_terminfo.tgetstr Lm_terminfo.exit_attribute_mode);
@@ -23,7 +27,7 @@ let () =
   if Array.length Sys.argv <= 1 then
     line "capability names" "bold, attributes off" (Printf.sprintf "%S, %S" Lm_terminfo.enter_bold_mode Lm_terminfo.exit_attribute_mode);
   if Array.length Sys.argv > 1 && Sys.argv.(1) = "child" then child ()
-  else
+  else begin
     List.iter (fun term ->
         let env = Array.append [| "TERM=" ^ term |]
             (Array.of_list (List.filter (fun e -> not (String.length e >= 5 && String.sub e 0 5 = "TERM=")) (Array.to_list (Unix.environment ())))) in
@@ -34,3 +38,4 @@ let () =
         let out = try input_line ic with End_of_file -> "" in
         close_in ic; ignore (Unix.waitpid [] pid);
         line "TERM" term out) ["dumb"; "xterm"; "vt100"]
+  end
