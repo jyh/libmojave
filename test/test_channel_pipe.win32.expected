@@ -7,3 +7,5 @@ select [r] [] [] (-1), "y" written after 0.3 s  = [r] [] [], waited >= 0.25 s: t
 select [] [w] [] 0, w's buffer empty  = [] [w] []
 select [] [w] [] 0, "zz" buffered in w  = EXN Invalid_argument("Lm_thread_pool_null.create: threads are not enabled")
   after flush w, read the pipe  = "zz"
+select [] [w] [] 2.0, "abc" buffered in w  = EXN Invalid_argument("Lm_thread_pool_null.create: threads are not enabled")
+  after flush w, read the pipe  = "abc"

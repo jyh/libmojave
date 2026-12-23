@@ -3,11 +3,10 @@
    its pipe branch: PeekNamedPipe for readers, an output thread for a writer
    holding buffered output, and a 50 ms poll until the timeout. On Unix
    every descriptor is selected as a socket, so the same calls take the
-   socket branch. Each platform has its own expected file; the Windows one
-   was written from the code before any Windows run (a prediction), and the
-   Windows CI lanes (the default, no-threads profile) measure it. In that
-   profile the output thread cannot start: Lm_thread_pool_null.create
-   raises. A watchdog ends the test after 10 s, so a hang fails loudly. *)
+   socket branch. Each platform has its own expected file, and Windows has
+   one for each thread profile: without system threads the output thread
+   cannot start (Lm_thread_pool_null.create raises). A watchdog ends the
+   test after 10 s, so a hang fails loudly. *)
 open Pin
 module C = Lm_channel
 
@@ -43,4 +42,8 @@ let () =
   line "select [] [w] [] 0, \"zz\" buffered in w" "" (guard (fun () -> sel [] [ w ] [] 0.0));
   C.flush w;
   line "  after flush w, read the pipe" "" (let b = Bytes.create 2 in str (Bytes.sub_string b 0 (Unix.read rfd b 0 2)));
+  C.output_string w "abc";
+  line "select [] [w] [] 2.0, \"abc\" buffered in w" "" (guard (fun () -> sel [] [ w ] [] 2.0));
+  C.flush w;
+  line "  after flush w, read the pipe" "" (let b = Bytes.create 3 in str (Bytes.sub_string b 0 (Unix.read rfd b 0 3)));
   C.close w; C.close r
