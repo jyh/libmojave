@@ -28,8 +28,21 @@
   it, and `output_string c ""` or a `write` of 0 bytes on a file channel. The
   next read met the end of the string, or skipped up to a buffer of the file.
   The input is now kept (`test/test_channel_of_string.ml`,
-  `test/test_channel_fd.ml`). An output of at least one byte to a file still
+  `test/test_channel_fd.ml`), also when `output_buffer` or `write` refuses a
+  range outside its string. An output of at least one byte to a file still
   discards it, since a file has one position.
+- Output to a channel of `Lm_channel.of_fun` discarded the input that was read
+  ahead, though its reader and writer share no position: a program that
+  answered each line it read lost the lines that had come with it. The input
+  is now kept (`test/test_channel_two_streams.ml`).
+- `Lm_channel.loc` was wrong once the input functions had read more than one
+  buffer (4096 bytes): after line 500 of a file it said line 34. It was wrong
+  too on a pipe or socket channel: for both directions, after a `loc` while
+  output was buffered, and for output only, once the output was flushed. The
+  lexer keeps its own count and was right. `loc` is now the input's location
+  on every channel that is not for output only, except a file with a
+  descriptor, so a channel of `of_fun` that is only written to stays at line 1
+  (`test/test_channel_two_streams.ml`, `test/test_channel_fd.ml`).
 - `Lm_channel.output_string` and `output_buffer` could take a part of the
   string and then raise, when the buffer filled and its flush was refused. A
   caller that tried again sent that part twice, and one that did not lost the

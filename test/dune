@@ -346,6 +346,11 @@
  (enabled_if (= %{profile} threads))
  (libraries libmojave pin unix threads.posix))
 
+(test
+ (name test_channel_two_streams)
+ (modules test_channel_two_streams)
+ (libraries libmojave pin unix))
+
 ; Lm_channel's lexer fill in text mode (Windows only): per-platform expected
 ; file, the Windows one a prediction until the Windows lanes measured it.
 (executable
