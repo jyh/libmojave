@@ -347,6 +347,11 @@
  (libraries libmojave pin unix threads.posix))
 
 (test
+ (name test_lexer_loc)
+ (modules test_lexer_loc)
+ (libraries libmojave pin unix))
+
+(test
  (name test_channel_two_streams)
  (modules test_channel_two_streams)
  (libraries libmojave pin unix))

@@ -126,6 +126,7 @@ bug is listed in [`CHANGES.md`](./CHANGES.md), with the defects fixed so far.
 | `test_lexer_args.ml` | pin | `Lm_channel`, `Lm_lexer`, `Lm_printf` |
 | `test_lexer_charset.ml` | model | `Lm_channel`, `Lm_lexer`, `Lm_printf` |
 | `test_lexer_eof.ml` | model | `Lm_channel`, `Lm_lexer`, `Lm_printf` |
+| `test_lexer_loc.ml` | model | `Lm_channel`, `Lm_lexer`, `Lm_location`, `Lm_printf` |
 | `test_lexer_model.ml` | model | `Lm_channel`, `Lm_lexer`, `Lm_printf` |
 | `test_lexer_search.ml` | model | `Lm_channel`, `Lm_lexer`, `Lm_printf` |
 | `test_linear_set.ml` | model | `Lm_array_linear_set`, `Lm_array_util`, `Lm_linear_set_sig`, `Lm_splay_linear_set` |
@@ -203,7 +204,7 @@ bug is listed in [`CHANGES.md`](./CHANGES.md), with the defects fixed so far.
 | `test_uname.ml` | pin | `Lm_uname` |
 | `test_unix_util_rest.ml` | pin | `Lm_unix_util` |
 
-143 test files: 61 model checks, 82 pins.
+144 test files: 62 model checks, 82 pins.
 <!-- end test table -->
 
 Known gaps:

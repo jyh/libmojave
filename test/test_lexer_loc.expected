@@ -1,0 +1,20 @@
+word "let" = 7:8-7:11
+space " " = 7:9-7:10
+word "x" = 7:10-7:11
+space " " = 7:11-7:12
+op "=" = 7:12-7:13
+space " " = 7:13-7:14
+number "10" = 8:0-8:2
+newline "\n" = 8:1-8:2
+word "y" = 8:2-8:3
+space " " = 8:3-8:4
+op "=" = 8:4-8:5
+space " " = 8:5-8:6
+word "x" = 8:6-8:7
+op "+" = 8:7-8:7
+number "1" = 8:7-8:7
+then  = Lm_lexer: lex: no clause matched
+search, the skipped text counts "ab\n12" = 2:3-2:3
+searchto, no match " cd" = 2:5-2:5
+of_string: 60 random texts  = 60 location differs
+of_fun: 60 random texts  = 60 location differs
