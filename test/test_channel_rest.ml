@@ -99,8 +99,8 @@ let () =
       str got ^ (if !fed then "" else " (the reader was never called)")))
 
 (* Text mode (Windows only: set_binary_mode is a no-op elsewhere): a
-   carriage return at the end of a full 4,096-byte read makes the channel
-   read one more byte to see whether a newline follows. The answer is
+   carriage return at the end of a full 4,096-byte read waits in the
+   channel for the next read, to see whether a newline follows. The answer is
    whether the bytes come back, with \r\n read as \n or not. *)
 let () =
   let src = String.make 4095 'a' ^ "\r\nend\r\n" in

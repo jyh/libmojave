@@ -97,6 +97,12 @@ sig
     *)
    val lex_string    : t -> int -> string
    val lex_substring : t -> int -> int -> string
+
+   (*
+    * The location of the first n characters of the lexeme, where n is the
+    * integer.  Like lex_string, it is asked before lex_stop, when the lexer
+    * may have looked further than that.
+    *)
    val lex_loc       : t -> int -> loc
 end
 

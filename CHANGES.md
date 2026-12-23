@@ -43,6 +43,20 @@
   on every channel that is not for output only, except a file with a
   descriptor, so a channel of `of_fun` that is only written to stays at line 1
   (`test/test_channel_two_streams.ml`, `test/test_channel_fd.ml`).
+- Every location that `Lm_lexer` gave for a lexeme was wrong: it began where
+  the lexer had stopped looking, not where the lexeme stands. For `let x`, the
+  word `let` stood at characters 4-7 and not 0-3, and the last lexeme of a
+  line on the next line. `lex`, `search` and `searchto` now give the place of
+  the text that they take (`test/test_lexer_loc.ml`).
+- When a lexer had to drop the text before the lexeme to make room in the
+  buffer, and then matched nothing or met an `EAGAIN`, the next lexer took the
+  middle of a line for its beginning: `^` matched there
+  (`test/test_lexer_loc.ml`).
+- `Lm_channel.input_line`, `input_entire_line` and `input_buffer` lost what
+  they had taken when the reader raised before there was enough: with a
+  descriptor that does not block, a line that came in two parts was read
+  without its first part. It now stays in the channel, and the call can be
+  tried again (`test/test_channel_input_whole.ml`).
 - `Lm_channel.output_string` and `output_buffer` could take a part of the
   string and then raise, when the buffer filled and its flush was refused. A
   caller that tried again sent that part twice, and one that did not lost the
@@ -61,6 +75,17 @@
   written with bytes overwritten, and more than 2,048 bytes failed an
   assertion; after a switch to binary, bytes were written that were never
   output. `test/test_channel_set_mode.ml` checks it against a model.
+- On Windows, input in text mode whose data ended in `"\r"` asked for one
+  character more, to see whether a `"\n"` follows. The program waited for it
+  before it saw the rest (a progress line that ends in `"\r"`), a `"\r\r\n"`
+  that came in parts was not translated, and everything was lost when that
+  read raised. The `"\r"` now waits in the channel for the next read
+  (`test/test_channel_text_cr.ml`).
+- `Lm_channel.set_io_functions` on a channel of `of_string ""`: the input
+  functions gave `End_of_file` without asking the new reader, since the
+  buffer of such a channel is the string, which has no room. A lexer on the
+  same channel read it (`test/test_channel_text_cr.ml`). Before 1.1.0 this
+  raised `Invalid_argument` (#99).
 - On Windows with system threads, `Lm_channel.select` on a pipe channel that
   holds buffered output never saw the output written. `select` starts a
   thread to write it, but waited without releasing the lock of
@@ -128,6 +153,9 @@
 - CI fails when a test is skipped (`scripts/no_skip.sh`). A skipped test passes
   the suite, so without this nothing would say that one of the four had
   stopped running.
+- CI builds the package and runs its tests in two of the images in which
+  opam-repository tests a release, `ocaml/opam` with Alpine 3.24 (OCaml 4.14)
+  and with Fedora 45 (OCaml 5.4). 1.1.2's tests fail in both.
 
 ## 1.1.2 (2026-12-01)
 

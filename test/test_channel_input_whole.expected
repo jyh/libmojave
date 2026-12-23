@@ -1,0 +1,16 @@
+input_line  = "one", EAGAIN, "two", EAGAIN, "three", "four", end, end, end
+input_entire_line  = "one\n", EAGAIN, "two\n", EAGAIN, "three\n", "four", end, end, end
+input_buffer of 5  = "one\nt", EAGAIN, EAGAIN, "wo\nth", "ree\nf", end, end, end, end
+input_buffer of 5 at 1 in 5  = EXN Invalid_argument("Lm_channel.input_buffer")
+then "....." = "onetwo"
+a reader that outputs, input_line  = EAGAIN, "one", "two", said "?"
+a reader that outputs, input_buffer of 4  = EAGAIN, "one\n", "two\n", said "?"
+a file whose reader outputs, input_line  = "one" at 2:0, "two" at 3:0, "three" at 4:0
+two lines each time, input_char  = "a" at 5:2, "b" at 5:3, "c" at 6:2, "d" at 6:3
+a reader that outputs after "a", input_char, then a lexer EAGAIN = in the line "b"
+a reader that outputs after "a", input_line, then a lexer EAGAIN = in the line "b"
+a reader that outputs after "a", input_buffer of 2, then a lexer EAGAIN = in the line "b"
+a file, two lines written, input_line  =  at 2:3, EAGAIN at 2:3, "one" at 3:0
+a long text, input_char 100000 = at most 4096 asked for
+100 random texts  = 100 as the model
+more than 1000 refusals  = true

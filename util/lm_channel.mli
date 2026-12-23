@@ -92,6 +92,11 @@ val set_binary_mode : t -> bool -> unit
  * number. If it can take nothing it has to raise Unix.Unix_error. One that
  * returns 0 is called again and again, by a flush and by an output to a
  * channel of of_string.
+ *
+ * The reader can output to the channel. On a file with a descriptor, which has
+ * one position, that output discards the input that is not read yet: a lexer
+ * must not read such a channel, and after a read that is refused the location
+ * is not right.
  *)
 val set_io_functions : t ->
    (bytes -> int -> int -> int) ->  (* Reader *)
@@ -111,10 +116,19 @@ val seek            : t -> int -> Unix.seek_command -> int
  *)
 val loc             : t -> loc
 
-(* Check if there is already input in the buffer *)
+(*
+ * Check if there is already input in the buffer. In text mode a "\r" at the
+ * end is not counted, nor by select: the input functions have to see first
+ * what follows. read gives it at once.
+ *)
 val poll          : t -> bool
 
-(* Buffered IO *)
+(*
+ * Buffered IO. If the reader raises before there is enough (EAGAIN), what has
+ * come stays in the channel, and the call can be tried again. At the end of
+ * the file input_line and input_entire_line give the part of a line that is
+ * there, if any; input_buffer raises End_of_file and has taken what was there.
+ *)
 val input_char    : t -> char
 val input_byte    : t -> int
 val input_buffer  : t -> bytes -> int -> int -> unit

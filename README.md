@@ -69,6 +69,7 @@ bug is listed in [`CHANGES.md`](./CHANGES.md), with the defects fixed so far.
 | `test_channel.ml` | pin | `Lm_channel` |
 | `test_channel_fd.ml` | model | `Lm_channel`, `Lm_location` |
 | `test_channel_fork.ml` | pin | `Lm_channel` |
+| `test_channel_input_whole.ml` | model | `Lm_channel`, `Lm_lexer`, `Lm_location`, `Lm_printf` |
 | `test_channel_late_output.ml` | model | `Lm_channel`, `Lm_location` |
 | `test_channel_lex_text.ml` | pin | `Lm_channel`, `Lm_lexer`, `Lm_printf` |
 | `test_channel_model.ml` | model | `Lm_channel` |
@@ -79,6 +80,7 @@ bug is listed in [`CHANGES.md`](./CHANGES.md), with the defects fixed so far.
 | `test_channel_select.ml` | pin | `Lm_channel` |
 | `test_channel_set_mode.ml` | model | `Lm_channel` |
 | `test_channel_text.ml` | pin | `Lm_channel` |
+| `test_channel_text_cr.ml` | model | `Lm_channel`, `Lm_lexer`, `Lm_location`, `Lm_printf` |
 | `test_channel_text_write.ml` | pin | `Lm_channel` |
 | `test_channel_two_streams.ml` | model | `Lm_channel`, `Lm_lexer`, `Lm_location`, `Lm_printf` |
 | `test_channel_writer_raises.ml` | pin | `Lm_channel` |
@@ -126,6 +128,7 @@ bug is listed in [`CHANGES.md`](./CHANGES.md), with the defects fixed so far.
 | `test_lexer_args.ml` | pin | `Lm_channel`, `Lm_lexer`, `Lm_printf` |
 | `test_lexer_charset.ml` | model | `Lm_channel`, `Lm_lexer`, `Lm_printf` |
 | `test_lexer_eof.ml` | model | `Lm_channel`, `Lm_lexer`, `Lm_printf` |
+| `test_lexer_loc.ml` | model | `Lm_channel`, `Lm_lexer`, `Lm_location`, `Lm_printf` |
 | `test_lexer_model.ml` | model | `Lm_channel`, `Lm_lexer`, `Lm_printf` |
 | `test_lexer_search.ml` | model | `Lm_channel`, `Lm_lexer`, `Lm_printf` |
 | `test_linear_set.ml` | model | `Lm_array_linear_set`, `Lm_array_util`, `Lm_linear_set_sig`, `Lm_splay_linear_set` |
@@ -189,7 +192,7 @@ bug is listed in [`CHANGES.md`](./CHANGES.md), with the defects fixed so far.
 | `test_symbol_model.ml` | model | `Lm_printf`, `Lm_symbol`, `Lm_symbol_hash` |
 | `test_table_compose.ml` | model | `Lm_printf`, `Lm_splay_table` |
 | `test_term_pty.ml` | pin | `Lm_ncurses`, `Lm_termsize` |
-| `test_terminfo.ml` | pin | `Lm_terminfo` |
+| `test_terminfo.ml` | pin | `Lm_ncurses`, `Lm_terminfo` |
 | `test_thread.ml` | pin | `Lm_thread` |
 | `test_thread_event.ml` | pin | `Lm_printf`, `Lm_thread`, `Lm_thread_event` |
 | `test_thread_event_null.ml` | pin | `Lm_thread`, `Lm_thread_event` |
@@ -203,7 +206,7 @@ bug is listed in [`CHANGES.md`](./CHANGES.md), with the defects fixed so far.
 | `test_uname.ml` | pin | `Lm_uname` |
 | `test_unix_util_rest.ml` | pin | `Lm_unix_util` |
 
-143 test files: 61 model checks, 82 pins.
+146 test files: 64 model checks, 82 pins.
 <!-- end test table -->
 
 Known gaps:
