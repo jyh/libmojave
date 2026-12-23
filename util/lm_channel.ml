@@ -803,7 +803,9 @@ let output_byte info c =
    output_char info (Char.chr c)
 
 (*
- * Write a substring.
+ * Write a substring. If it fits in the buffer, but not in the room that is
+ * left, flush before any of it is taken: if the flush raises, the caller can
+ * output the same again.
  *)
 let rec output_buffer info buf off len =
    let max = info.out_max in
@@ -814,7 +816,7 @@ let rec output_buffer info buf off len =
             flush_input info;
             if Bytes.length buffer = 0 then
                write_unbuffered info (Bytes.of_string (String.sub buf off len)) 0 len
-            else if avail = 0 then
+            else if avail = 0 || (len > avail && len <= Bytes.length buffer && not info.out_expand) then
                begin
                   flush_output info;
                   output_buffer info buf off len

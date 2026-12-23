@@ -14,5 +14,6 @@ tell, 2 more buffered  = 8
 tell, all written  = 8
 binary: 200 random sequences, each equal to the model  = true (more than 100 refusals: true, more than 100 outputs after one: true)
 text: 200 random sequences, each equal to the model  = true (more than 100 refusals: true, more than 100 outputs after one: true)
-200 random sequences, a refused output tried again  = each arrived once: false; at least 200 were refused: true
+200 random sequences, a refused output tried again  = each arrived once: true; at least 200 were refused: true
 output_string of 5000 bytes, refused once, then flush  = refused; 4096 bytes arrive, the first ones: true
+create_string, 6 outputs of 3000 bytes  = all of it: true

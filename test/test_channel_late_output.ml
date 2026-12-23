@@ -163,3 +163,11 @@ let () =
   let n = Buffer.length wire in
   line "output_string of 5000 bytes, refused once, then flush" ""
     (Printf.sprintf "%s; %d bytes arrive, the first ones: %b" first n (Buffer.contents wire = String.sub s 0 n))
+
+(* A create_string channel grows where another one flushes. *)
+let () =
+  let c = C.create_string () in
+  let parts = List.init 6 (fun i -> String.make 3000 (Char.chr (97 + i))) in
+  List.iter (C.output_string c) parts;
+  line "create_string, 6 outputs of 3000 bytes" ""
+    (Printf.sprintf "all of it: %b" (C.to_string c = String.concat "" parts))

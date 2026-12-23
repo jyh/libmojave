@@ -51,6 +51,11 @@ type mode =
 val create        : string -> kind -> mode -> bool -> Unix.file_descr option -> t
 val name          : t -> string
 val descr         : t -> Unix.file_descr
+
+(*
+ * Flush and close the channel. If the flush raises a Unix_error it is
+ * ignored, and what was not written is lost; flush first to see the error.
+ *)
 val close         : t -> unit
 val info          : t -> int * kind * mode * bool
 
@@ -123,7 +128,11 @@ val read          : t -> bytes -> int -> int -> int
  *)
 val flush         : t -> unit
 
-(* Buffered IO *)
+(*
+ * Buffered IO. When the buffer has no room these flush it, and raise if that
+ * flush does. An output of up to 4096 bytes is then not taken at all, and can
+ * be tried again; of a longer one a part may be in the buffer.
+ *)
 val output_char   : t -> char -> unit
 val output_byte   : t -> int -> unit
 val output_buffer : t -> string -> int -> int -> unit
