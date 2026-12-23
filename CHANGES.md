@@ -10,8 +10,9 @@
   `Lm_thread_pool`, so the thread could not run: a `select` with a timeout
   used all of it and returned nothing, and one with no limit never returned.
   `select` now releases that lock while any such thread is at work, its own
-  or one that an earlier `select` left behind. With no such thread it waits
-  as before, and so does a caller that does not hold the lock.
+  or one that an earlier `select` left behind. The program's own jobs in the
+  pool can run during that wait too. With no such thread `select` waits as
+  before, and so does a caller that does not hold the lock.
   `test/test_channel_pipe.ml` pins it.
 - There, a `select` for writing with no limit never returned either when the
   reader of the pipe was gone: the thread's error was dropped and the write
