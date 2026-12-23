@@ -4,20 +4,6 @@
 
 ### Fixed
 
-- On Windows with system threads, `Lm_channel.select` on a pipe channel that
-  holds buffered output never saw the output written. `select` starts a
-  thread to write it, but waited without releasing the lock of
-  `Lm_thread_pool`, so the thread could not run: a `select` with a timeout
-  used all of it and returned nothing, and one with no limit never returned.
-  `select` now releases that lock while any such thread is at work, its own
-  or one that an earlier `select` left behind. The program's own jobs in the
-  pool can run during that wait too. With no such thread `select` waits as
-  before, and so does a caller that does not hold the lock.
-  `test/test_channel_pipe.ml` pins it.
-- There, a `select` for writing with no limit never returned either when the
-  reader of the pipe was gone: the thread's error was dropped and the write
-  tried again every 50 ms. The channel now counts as ready, and the next
-  flush raises the error.
 - `Lm_channel` lost output that was added while an earlier write was
   pending. When a flush stopped part of the way (the descriptor does not
   block and gave `EAGAIN`, or the writer of `of_fun` raised), or `select`
@@ -33,15 +19,29 @@
   counted, and the next write meets the error. `Lm_channel.write` returns how
   much it wrote; it raised in that case.
   `test/test_channel_partial_write.ml` pins it.
+- Output to a channel of `Lm_channel.of_string`, which has no output buffer,
+  was cut short without an error when a writer from `set_io_functions` took
+  only a part of it. The writer is now called again for the rest.
+  `test/test_channel_of_string.ml` pins it.
 - On Windows, `Lm_channel.set_binary_mode` spoiled the output of a channel
   that was created in the other mode. After a switch to text, `"a\nb"` was
   written with bytes overwritten, and more than 2,048 bytes failed an
   assertion; after a switch to binary, bytes were written that were never
   output. `test/test_channel_set_mode.ml` checks it against a model.
-- Output to a channel of `Lm_channel.of_string`, which has no output buffer,
-  was cut short without an error when a writer from `set_io_functions` took
-  only a part of it. The writer is now called again for the rest.
-  `test/test_channel_of_string.ml` pins it.
+- On Windows with system threads, `Lm_channel.select` on a pipe channel that
+  holds buffered output never saw the output written. `select` starts a
+  thread to write it, but waited without releasing the lock of
+  `Lm_thread_pool`, so the thread could not run: a `select` with a timeout
+  used all of it and returned nothing, and one with no limit never returned.
+  `select` now releases that lock while any such thread is at work, its own
+  or one that an earlier `select` left behind. The program's own jobs in the
+  pool can run during that wait too. With no such thread `select` waits as
+  before, and so does a caller that does not hold the lock.
+  `test/test_channel_pipe.ml` pins it.
+- There, a `select` for writing with no limit never returned either when the
+  reader of the pipe was gone: the thread's error was dropped and the write
+  tried again every 50 ms. The channel now counts as ready, and the next
+  flush raises the error.
 
 ### Tests
 
@@ -49,8 +49,8 @@
   tests in that profile and compared nothing, so `test_thread`,
   `test_thread_event`, `test_thread_pool` and `test_thread_state`, which
   exist only there, had never been checked on Windows. They pass; the one
-  difference that it found is the first defect above, and reading that code
-  found the others.
+  difference that it found is the first defect of `select` above, and reading
+  that code found the others.
 - `test/test_term_pty.ml` opens its pseudo-terminal itself (`posix_openpt`,
   `grantpt`, `unlockpt` and `ptsname` through `test_term_pty_stubs.c`) and
   sets its size with `TIOCSWINSZ`, as `stty` does. It ran five programs by
