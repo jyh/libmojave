@@ -43,6 +43,15 @@
   on every channel that is not for output only, except a file with a
   descriptor, so a channel of `of_fun` that is only written to stays at line 1
   (`test/test_channel_two_streams.ml`, `test/test_channel_fd.ml`).
+- Every location that `Lm_lexer` gave for a lexeme was wrong: it began where
+  the lexer had stopped looking, not where the lexeme stands. For `let x`, the
+  word `let` stood at characters 4-7 and not 0-3, and the last lexeme of a
+  line on the next line. `lex`, `search` and `searchto` now give the place of
+  the text that they take (`test/test_lexer_loc.ml`).
+- When a lexer had to drop the text before the lexeme to make room in the
+  buffer, and then matched nothing or met an `EAGAIN`, the next lexer took the
+  middle of a line for its beginning: `^` matched there
+  (`test/test_lexer_loc.ml`).
 - `Lm_channel.output_string` and `output_buffer` could take a part of the
   string and then raise, when the buffer filled and its flush was refused. A
   caller that tried again sent that part twice, and one that did not lost the

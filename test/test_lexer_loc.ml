@@ -33,6 +33,16 @@ let () =
     | name, loc, s, _ -> line name (str s) (show_ends loc); go ()
     | exception Failure e -> line "then" "" e in
   go ();
+  let c = C.of_string "abc def" in
+  ignore (C.input_char c);
+  C.set_line c "g" 20;
+  ignore (C.input_char c);
+  line "one character, set_line 20, one character" "" (show_ends (C.loc c));
+  (match L.lex l c with _, loc, s, _ -> line "then the word" (str s) (show_ends loc));
+  let c = C.of_string "ab last" in
+  for _ = 1 to 3 do ignore (C.input_char c) done;
+  line "a word at the end, after three characters" "" (guard (fun () ->
+    let _, loc, s, _ = L.lex (lexer [ "last", "[a-z]+$" ]) c in str s ^ " " ^ show_ends loc));
   let l = lexer [ "number", "[0-9]+" ] in
   let c = C.of_string "ab\n12 cd" in
   (match L.search l c with

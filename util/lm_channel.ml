@@ -545,24 +545,29 @@ let reset_input_buffer info =
       info.in_index     <- 0;
       info.lex_index    <- 0
 
-let shift_input_buffer info =
+(*
+ * Drop what has been read from the input buffer, but for its last keep
+ * characters.
+ *)
+let shift_input_buffer info keep =
    let in_buffer = info.in_buffer in
    let in_index = info.in_index in
    let lex_index = info.lex_index in
    let in_max = info.in_max in
-   let line, char = line_of_index info in_buffer in_index in
-      Bytes.blit in_buffer in_index in_buffer 0 (in_max - in_index);
+   let drop = in_index - keep in
+   let line, char = line_of_index info in_buffer drop in
+      Bytes.blit in_buffer drop in_buffer 0 (in_max - drop);
       info.start_line   <- line;
       info.start_char   <- char;
       info.middle_index <- 0;
       info.middle_line  <- line;
       info.middle_char  <- char;
-      info.in_index     <- 0;
-      info.in_max       <- in_max - in_index;
-      info.lex_index    <- lex_index - in_index
+      info.in_index     <- keep;
+      info.in_max       <- in_max - drop;
+      info.lex_index    <- lex_index - drop
 
 let set_line info name line =
-   shift_input_buffer info;
+   shift_input_buffer info 0;
    info.start_line   <- line;
    info.start_char   <- 0;
    info.middle_line  <- line;
@@ -1359,10 +1364,11 @@ struct
                      channel.lex_index <- succ max;
                      Char.code c
 
-         (* If we can shift left, do it *)
-         else if start <> 0 then
+         (* If we can shift left, do it, but keep the character before the
+          * lexeme: if this lexer takes nothing, the next one asks for it *)
+         else if start > 1 then
             begin
-               shift_input_buffer channel;
+               shift_input_buffer channel 1;
                lex_fill channel
             end
 
