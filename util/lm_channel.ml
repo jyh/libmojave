@@ -636,6 +636,13 @@ let to_string info =
  *)
 
 (*
+ * Refuse a range outside the string before anything is done to the channel.
+ *)
+let check_range name length off len =
+   if off < 0 || len < 0 || off > length - len then
+      invalid_arg name
+
+(*
  * Flush the input.
  * When output is started, the remaining input is discarded: a file has one
  * position. A channel of two streams keeps its input.
@@ -784,7 +791,7 @@ let close info =
        | exception Unix.Unix_error _ ->
             close_descr ()
        | exception exn ->
-            close_descr ();
+            (try close_descr () with Unix.Unix_error _ -> ());
             raise exn
 
 (*
@@ -819,13 +826,6 @@ let rec output_char info c =
 
 let output_byte info c =
    output_char info (Char.chr c)
-
-(*
- * Refuse a range outside the string before anything is done to the channel.
- *)
-let check_range name length off len =
-   if off < 0 || len < 0 || off > length - len then
-      invalid_arg name
 
 (*
  * Write a substring. If it fits in the buffer, but not in the room that is
@@ -953,63 +953,119 @@ let input_byte info =
    Char.code (input_char info)
 
 (*
+ * Where the next character of the input stands, and the character before it
+ * if there is one in the buffer.
+ *)
+let input_position info =
+   let index = info.in_index in
+   let line, char = line_of_index info info.in_buffer index in
+   let prev =
+      if index = 0 then
+         Bytes.empty
+      else
+         Bytes.sub info.in_buffer (pred index) 1
+   in
+      line, char, prev
+
+(*
+ * Put back what an input function has taken since that position: the reader
+ * raised before there was enough. Keep the character before it, as
+ * shift_input_buffer does.
+ *)
+let give_back info (line, char, prev) s off len =
+   if len <> 0 then
+      let keep = Bytes.length prev in
+      let line, char =
+         if keep = 0 then
+            line, char
+         else if Bytes.get prev 0 = '\n' then
+            pred line, 0
+         else
+            line, pred char
+      in
+      let rest = info.in_max - info.in_index in
+      let max = keep + len + rest in
+      let buffer = Bytes.create (Stdlib.max max (Bytes.length info.in_buffer)) in
+         Bytes.blit prev 0 buffer 0 keep;
+         Bytes.blit s off buffer keep len;
+         Bytes.blit info.in_buffer info.in_index buffer (keep + len) rest;
+         info.in_buffer    <- buffer;
+         info.start_line   <- line;
+         info.start_char   <- char;
+         info.middle_index <- 0;
+         info.middle_line  <- line;
+         info.middle_char  <- char;
+         info.in_index     <- keep;
+         info.in_max       <- max;
+         info.lex_index    <- keep
+
+(*
  * Read data into a buffer.
  *)
-let rec input_buffer info s off len =
-   let index = info.in_index in
-   let max = info.in_max in
-   let buf = info.in_buffer in
-   let avail = max - index in
-      flush_output info;
-      if len <> 0 then
-         if avail = 0 then
+let input_buffer info s off len =
+   if len <> 0 then
+      check_range "Lm_channel.input_buffer" (Bytes.length s) off len;
+   flush_output info;
+   let start = input_position info in
+   let rec fill off' len' =
+      if len' <> 0 then
+         let index = info.in_index in
+         let avail = info.in_max - index in
+            if avail = 0 then
+               begin
+                  (try fillbuf info; flush_output info with
+                      End_of_file ->
+                         raise End_of_file
+                    | e ->
+                         give_back info start s off (off' - off);
+                         raise e);
+                  fill off' len'
+               end
+            else
+               let amount = min avail len' in
+                  Bytes.blit info.in_buffer index s off' amount;
+                  info.in_index <- index + amount;
+                  fill (off' + amount) (len' - amount)
+   in
+      fill off len
+
+(*
+ * Read a line. If the reader raises in the middle, the line stays in the
+ * channel; at the end of the file, a part of a line is a line.
+ *)
+let input_to_newline info entire =
+   flush_output info;
+   let start = input_position info in
+   let buf = Buffer.create 80 in
+   let rec collect () =
+      let c = input_char info in
+         if c <> '\n' then
             begin
-               fillbuf info;
-               input_buffer info s off len
+               Buffer.add_char buf c;
+               collect ()
             end
-         else
-            let amount = min avail len in
-            let new_len = len - amount in
-            let new_off = off + amount in
-               Bytes.blit buf index s off amount;
-               info.in_index <- index + amount;
-               input_buffer info s new_off new_len
+         else if entire then
+            Buffer.add_char buf c
+   in
+      (try collect () with
+          End_of_file when Buffer.length buf <> 0 ->
+             ()
+        | e ->
+             give_back info start (Buffer.to_bytes buf) 0 (Buffer.length buf);
+             raise e);
+      Buffer.contents buf
 
 (*
  * Read a line, do not include the line-ending.
  *)
 let input_line info =
-   let buf = Buffer.create 80 in
-   let rec collect () =
-      let c = input_char info in
-         if c = '\n' then
-            Buffer.contents buf
-         else
-            begin
-               Buffer.add_char buf c;
-               collect ()
-            end
-   in
-      try collect () with
-         End_of_file when Buffer.length buf <> 0 ->
-            Buffer.contents buf
+   input_to_newline info false
 
 (*
  * Read a line, include the line-ending.
  *)
 let input_entire_line info =
-   let buf = Buffer.create 80 in
-   let rec collect () =
-      let c = input_char info in
-         Buffer.add_char buf c;
-         if c = '\n' then
-            Buffer.contents buf
-         else
-            collect ()
-   in
-      try collect () with
-         End_of_file when Buffer.length buf <> 0 ->
-            Buffer.contents buf
+   input_to_newline info true
 
 (*
  * Read allows for partial reading.

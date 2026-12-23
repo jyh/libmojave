@@ -114,7 +114,12 @@ val loc             : t -> loc
 (* Check if there is already input in the buffer *)
 val poll          : t -> bool
 
-(* Buffered IO *)
+(*
+ * Buffered IO. If the reader raises before there is enough (EAGAIN), what has
+ * come stays in the channel, and the call can be tried again. At the end of
+ * the file input_line and input_entire_line give the part of a line that is
+ * there, if any; input_buffer raises End_of_file and has taken what was there.
+ *)
 val input_char    : t -> char
 val input_byte    : t -> int
 val input_buffer  : t -> bytes -> int -> int -> unit
