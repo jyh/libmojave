@@ -130,7 +130,9 @@ type channel =
      (*
       * In text mode, the output is double-buffered because
       * of line ending translation.
-      * INVARIANT: In binary mode, the write_buffer is the same as the out_buffer.
+      * INVARIANT: While a write is pending (write_max is not 0), the write_buffer
+      * is the out_buffer if the write was set up in binary mode, and another
+      * buffer, twice as large, if it was set up in text mode.
       *
       * write_pid is the pid of the output thread, or 0 if there is no output thread.
       * write_index is the amount of data that has been written to the file.
@@ -630,15 +632,22 @@ let flush_input info =
       reset_input_buffer info
 
 (*
- * Start the write buffer.
+ * Start the write buffer. The mode may have changed since the last write.
  *)
 let setup_write_buffer info =
    if info.write_max = 0 then
       let wmax =
          if info.channel_binary then
-            info.out_max
+            begin
+               info.write_buffer <- info.out_buffer;
+               info.out_max
+            end
          else
-            expand_text info.out_buffer info.out_max info.write_buffer
+            begin
+               if info.write_buffer == info.out_buffer then
+                  info.write_buffer <- Bytes.create (2 * Bytes.length info.out_buffer);
+               expand_text info.out_buffer info.out_max info.write_buffer
+            end
       in
          info.write_index <- 0;
          info.write_max <- wmax;

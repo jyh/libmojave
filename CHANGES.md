@@ -31,6 +31,11 @@
   flush wrote it again. The part is now counted, and the next write meets the
   error. `Lm_channel.write` returns how much it wrote; it raised in that case.
   `test/test_channel_partial_write.ml` pins it.
+- On Windows, `Lm_channel.set_binary_mode` spoiled the output of a channel
+  that was created in the other mode. After a switch to text, `"a\nb"` was
+  written with bytes overwritten, and more than 2,048 bytes failed an
+  assertion; after a switch to binary, bytes were written that were never
+  output. `test/test_channel_set_mode.ml` checks it against a model.
 
 ### Tests
 

@@ -70,7 +70,8 @@ val to_string         : t -> string
 val set_line      : t -> string -> int -> unit
 
 (*
- * Set text vs binary mode.
+ * Set text vs binary mode. Output that is still in the buffer is written
+ * in the new mode; flush first if it should not be.
  * No effect unless on Win32.
  *)
 val set_binary_mode : t -> bool -> unit
