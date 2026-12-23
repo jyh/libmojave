@@ -124,6 +124,8 @@ val output_string : t -> string -> unit
  * write is a partial write, straight to the descriptor after flushing
  * the buffer: always binary, so "\n" is not written as "\r\n" on a
  * text-mode channel. The output functions above translate.
+ * It returns how much it wrote. If the system refuses the rest, that is
+ * less than was asked for, and the next write raises the error.
  *)
 val write         : t -> bytes -> int -> int -> int
 

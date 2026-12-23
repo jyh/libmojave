@@ -192,11 +192,33 @@ let default_reader fd buf off len =
  *)
 (* external int_of_fd : Unix.file_descr -> int = "int_of_fd" *)
 
+(*
+ * Write until everything is written or the system refuses, and return how
+ * much was written. An error is raised only if that is nothing: Unix.write
+ * raises it after a part is written too, and that part would be sent again.
+ * The next call meets the error.
+ *)
+let write_some fd buf off len =
+   let rec write count =
+      if count = len then
+         count
+      else
+         match Unix.single_write fd buf (off + count) (len - count) with
+            0 ->
+               count
+          | n ->
+               write (count + n)
+          | exception Unix.Unix_error (error, _, arg) ->
+               if count = 0 then
+                  raise (Unix.Unix_error (error, "write", arg));
+               count
+   in
+      write 0
+
 let default_writer fd buf off len =
    match fd with
       Some fd ->
-         blocking_section (fun () ->
-               Unix.write fd buf off len) ()
+         blocking_section (write_some fd buf off) len
     | None ->
          raise (Unix.Unix_error (Unix.EINVAL, "default_writer", ""))
 

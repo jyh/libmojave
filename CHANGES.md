@@ -26,6 +26,11 @@
   `test/test_channel_late_output.ml` checks it against a model.
 - `Lm_channel.tell` counted the part of the buffer that such a flush had
   already written a second time.
+- When the system took a part of a write and refused the rest (a full disk,
+  a file size limit), `Lm_channel` did not know of that part, and the next
+  flush wrote it again. The part is now counted, and the next write meets the
+  error. `Lm_channel.write` returns how much it wrote; it raised in that case.
+  `test/test_channel_partial_write.ml` pins it.
 
 ### Tests
 
