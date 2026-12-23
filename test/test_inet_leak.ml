@@ -3,7 +3,7 @@
    port, 10 by address and 10 by name ("localhost", the gethostbyname
    search). Not on Windows (no /dev/fd; the code path is the same there,
    unmeasured). Where the environment refuses a TCP socket on loopback, the
-   test prints one SKIP line and passes (loopback.ml). *)
+   test prints one SKIP line and checks nothing (loopback.ml). *)
 open Pin
 
 let () =

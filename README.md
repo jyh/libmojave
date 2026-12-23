@@ -208,9 +208,10 @@ Known gaps:
   OCaml 5.
 - `Lm_parser` accepts only when the start production consumes the end-of-input
   token itself (for example `prog -> e $eof`).
-- `test_term_pty` fails under opam's macOS sandbox, which does not let a
-  process open a pseudo-terminal. In release 1.1.2 three tests that open a
-  socket on 127.0.0.1 fail there too.
+- Four tests are skipped under opam's macOS sandbox, each with a `SKIP:` line
+  in the build log: `test_inet`, `test_inet_leak` and `test_ssl_plain` need a
+  socket on 127.0.0.1 and `test_term_pty` needs a pseudo-terminal, and the
+  sandbox refuses both. In release 1.1.2 all four fail there.
 
 ## Layout
 
@@ -224,6 +225,23 @@ Known gaps:
 - `test/` — the tests: pins and model checks.
 - `scripts/` — the script that writes the table of tests above, and the
   checks CI runs on commits and pull requests.
+
+## Authors
+
+The file headers name nine people: Jason Hickey, Aleksey Nogin, Nathaniel
+Gray, Adam Granicz, Justin David Smith, Geoffrey Irving, Michael Maire, Yegor
+Bryukhov and Mark Hayden. The history before 2018 has commits under other
+logins too.
+
+The copyright lines name the PRL Group and the MetaPRL Group, at Cornell and
+Caltech; the Mojave Group, at Caltech; Cornell University; HRL Laboratories;
+in one file, the City University of New York; and four of the nine in their
+own names: Justin David Smith, Nathaniel Gray, Michael Maire and Aleksey
+Nogin. `cutil/inotify.h` is the Linux inotify header, copyright 2005 John
+McCutchan.
+
+The 2026 refresh was written by Claude models of Anthropic under Jason
+Hickey's direction; the co-author lines of the commits name them.
 
 ## License
 

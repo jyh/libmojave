@@ -7,6 +7,10 @@
  * O_NOCTTY, so it never becomes the test's controlling terminal.
  * lm_test_pty_set_size fd rows cols sets a terminal's size (TIOCSWINSZ),
  * which is what stty does.
+ * lm_test_pty_refused () opens a master and closes it. It returns the
+ * system's message when the environment refuses with EPERM or EACCES, and ""
+ * in every other case, a failure of another kind included: the test then
+ * runs, and lm_test_pty_open reports that failure.
  *
  * Not built on Windows (the test is not run there); the stubs fail there.
  */
@@ -34,6 +38,19 @@ static void pty_fail(const char *what)
     char buf[256];
     snprintf(buf, sizeof(buf), "test_term_pty_stubs: %s: %s", what, strerror(errno));
     caml_failwith(buf);
+}
+
+value lm_test_pty_refused(value unit)
+{
+    CAMLparam1(unit);
+    const char *msg = "";
+    int fd = posix_openpt(O_RDWR | O_NOCTTY);
+
+    if(fd >= 0)
+        close(fd);
+    else if(errno == EPERM || errno == EACCES)
+        msg = strerror(errno);
+    CAMLreturn(caml_copy_string(msg));
 }
 
 value lm_test_pty_open(value unit)
@@ -86,6 +103,12 @@ value lm_test_pty_set_size(value fd, value rows, value cols)
 }
 
 #else /* _WIN32 */
+
+value lm_test_pty_refused(value unit)
+{
+    caml_failwith("test_term_pty_stubs: no pseudo-terminal on Windows");
+    return Val_unit;
+}
 
 value lm_test_pty_open(value unit)
 {

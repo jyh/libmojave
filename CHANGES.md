@@ -35,12 +35,19 @@
   CI runs it on every push and pull request. The script now calls a test a
   model check when it runs on the tests' generated cases, or names `Stdlib` as
   its oracle; it had listed 19 such tests as pins.
-- Not fixed yet: `test_term_pty` fails under opam's full macOS sandbox too.
-  Besides the network, that sandbox denies writes outside a few directories,
-  and every device but `/dev/null` and `/dev/dtracehelper`, so opening a
-  pseudo-terminal fails with `EPERM` (`posix_openpt` here; `script(1)`'s
-  `openpty` in 1.1.2). Run under opam's own `sandbox.sh`, 1.1.2 fails four
-  tests: the three above and this one.
+- `test_term_pty` is skipped in the same way, with a `SKIP:` line in the build
+  log, where the environment refuses a pseudo-terminal. Besides the network,
+  opam's sandbox on macOS denies writes outside a few directories, and to
+  every device but `/dev/null` and `/dev/dtracehelper`, so opening a
+  pseudo-terminal fails there with `EPERM` (`posix_openpt` here; `script(1)`'s
+  `openpty` in 1.1.2). The test opens and closes one before it calls
+  libmojave, and skips only when that fails with `EPERM` or `EACCES`; any
+  other failure still fails the test. Run under opam's own `sandbox.sh`, 1.1.2
+  fails four tests: the three above and this one. All four are now skipped
+  there, and the rest of the suite passes.
+- CI fails when a test is skipped (`scripts/no_skip.sh`). A skipped test passes
+  the suite, so without this nothing would say that one of the four had
+  stopped running.
 
 ## 1.1.2 (2026-12-01)
 

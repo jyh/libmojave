@@ -3,8 +3,9 @@ name: Build
 # Builds libmojave with OMake and with dune, and checks that the bytecode and
 # native archives of each build contain exactly the modules the Files lists
 # name -- so the two builds also agree with each other.
-# It runs the pinning tests in test/, and checks that the README's table of them
-# is current. It builds the Unix code paths only: windows.yml compiles the
+# It runs the pinning tests in test/, fails when one of them was skipped
+# (scripts/no_skip.sh), and checks that the README's table of them is current.
+# It builds the Unix code paths only: windows.yml compiles the
 # Win32 branches.
 on:
   push:
@@ -40,14 +41,16 @@ jobs:
       - name: build with dune
         run: opam exec -- dune build
       - name: pinning tests (test/*.expected is the output as of when each was written)
-        run: opam exec -- dune runtest
+        shell: bash
+        run: bash scripts/no_skip.sh opam exec -- dune runtest
       # The "threads" profile builds the system thread variants (what metaprl
       # uses) and adds test_thread. Run before OMake, whose build writes the
       # thread files into stdlib/.
       - name: build and test with system threads (dune --profile threads)
+        shell: bash
         run: |
           opam exec -- dune build --profile threads
-          opam exec -- dune runtest --profile threads
+          bash scripts/no_skip.sh opam exec -- dune runtest --profile threads
       - name: build with OMake
         run: opam exec -- omake -j4
       - name: the archives hold exactly the listed modules
