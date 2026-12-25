@@ -206,15 +206,13 @@ def tracked_files(root=None) -> list[tuple[str, str]]:
     root = pathlib.Path(root or _root())
     out = _git(["ls-files", "-z"], cwd=root, raw=True)
     rows = []
-    for rel in out.decode("utf-8").split("\0"):
+    for rel in dict.fromkeys(out.decode("utf-8").split("\0")):
         if not rel:
             continue
         p = root / rel
         if not p.is_file():
             continue
-        data = p.read_bytes()
-        if b"\0" in data:
-            continue  # binary
+        data = p.read_bytes().replace(b"\0", b"")      # the NULs stand between the letters of UTF-16; no file is passed by as binary
         rows.append((rel, data.decode("utf-8", errors="replace")))
     return rows
 
@@ -913,6 +911,13 @@ def _self_test_git(failures, tmp, p_bad, d_bad, p_ren, d_ren, leaks, contextlib,
         rc, out = drive(fn, *a, **kw)
         if rc != 1 or leaks(out) or path_digest(p_bin) not in out:
             failures.append(f"(i) a BINARY file at a name-bearing path must be refused under {label}, by digest")
+    # 8e. tracked_files (--tree) must scan UTF-16 and NUL-bearing files (not skip as binary).
+    (repo / "utf16.md").write_bytes(("a line with " + FORBIDDEN[0] + "\n").encode("utf-16"))
+    (repo / "nul.md").write_bytes(("\0\na line with " + FORBIDDEN[0] + "\n").encode("utf-8"))
+    commit("c7")
+    tree_seen = {f for f, _, _ in scan(tracked_files(str(repo)))}
+    if not {"utf16.md", "nul.md"}.issubset(tree_seen):
+        failures.append(f"tracked_files (--tree) must scan UTF-16 and NUL-bearing files: missed {sorted({'utf16.md', 'nul.md'} - tree_seen)}")
 
 
 def _self_test_write_merge(failures, tmp, contextlib, io) -> None:
